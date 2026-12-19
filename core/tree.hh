@@ -868,12 +868,13 @@ void tree<T, tree_node_allocator>::erase_children(const iterator_base& it)
 
 	tree_node *cur=it.node->first_child;
 	tree_node *prev=0;
+	size_t child_depth = depth(it)+1;
 
 	while(cur!=0) {
 		prev=cur;
 		cur=cur->next_sibling;
 		erase_children(pre_order_iterator(prev));
-		if (is_mapped()) nodemap->unmap_node(prev, depth(it));
+		if (is_mapped()) nodemap->unmap_node(prev, child_depth);
 		std::allocator_traits<decltype(alloc_)>::destroy(alloc_, prev);
 		std::allocator_traits<decltype(alloc_)>::deallocate(alloc_, prev, 1);
 		}
@@ -1246,6 +1247,7 @@ iter tree<T, tree_node_allocator>::append_child(iter position)
 	tmp->next_sibling=0;
 
 	// Don't need to map it because it's empty.
+	// (Empty nodes are NOT mapped.)
 	// if (is_mapped()) nodemap->map_node(tmp, depth(position)+1);
 	return tmp;
  	}
@@ -1846,7 +1848,9 @@ typename tree<T, tree_node_allocator>::sibling_iterator tree<T, tree_node_alloca
 			break;
 		orig_first=next;
 		}
-	nodemap->remap_ancestors(parent);
+	if (is_mapped()) {
+		nodemap->remap_ancestors(parent);
+	}
 	return ret;
 	}
 
@@ -3969,7 +3973,7 @@ void Nodemap<T, tree_node_allocator>::cleanup() {
 // Clean up a nodemap by removing entries that are no longer needed
 template <class T, class tree_node_allocator>
 void Nodemap<T, tree_node_allocator>::set_tree(tree<T,tree_node_allocator>* tr_ptr) {
-	this.tr_ptr_ = tr_ptr;
+	tr_ptr_ = tr_ptr;
 }
 
 
