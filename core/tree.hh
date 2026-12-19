@@ -72,7 +72,7 @@ class tree_node_ { // size: 5*4=20 bytes (on 32 bit arch), can be reduced by 8.
 		 * This is necessary, since we often need to be able to track down the tree map
 		 * in which the node lives. It is also convenient, since it ensures each node
 		 * can discover what tree it lives in (by tracing up to the head).
-		 * 
+		 *
 		 * If L is a trivial type, we can just use a union. If L is more complicated,
 		 * we need to use std::variant. In practice, L will always be a pointer.
 		 */
@@ -86,7 +86,7 @@ class tree_node_ { // size: 5*4=20 bytes (on 32 bit arch), can be reduced by 8.
 			trivial_union,
 			std::variant<L, void*>
 		> storage_;
-	
+
 	public:
 		const L& label() const {
 			if constexpr (std::is_trivial_v<L>) {
@@ -568,7 +568,7 @@ class tree {
 		static unsigned int number_of_children(const iterator_base&);
 		/// Count the number of siblings (left and right) of node at iterator. Total nodes at this level is +1.
 		unsigned int number_of_siblings(const iterator_base&) const;
-		
+
 		/// Determine whether node at position is contained in this tree.
 		bool     contains(const iterator_base& position) const;
 		/// Determines whether nodes at position p1 and p2 are in the same tree.
@@ -897,7 +897,7 @@ void tree<T, L, tree_node_allocator>::erase_children(const iterator_base& it, bo
 	tree_node *cur=it.node->first_child;
 	tree_node *prev=0;
 	size_t child_depth = depth(it)+1;
-	
+
 	while(cur!=0) {
 		prev=cur;
 		cur=cur->next_sibling;
@@ -2147,7 +2147,7 @@ template <typename iter> iter tree<T, L, tree_node_allocator>::move_ontop(iter t
 //	if(dst==src->prev_sibling) {
 //
 //		}
-	
+
 	// remember connection points
 	tree_node *b_prev_sibling=dst->prev_sibling;
 	tree_node *b_next_sibling=dst->next_sibling;
@@ -2985,7 +2985,7 @@ void tree<T, L, tree_node_allocator>::debug_verify_consistency() const
 	size_t labelled_count = 0;
 	while(it!=end()) {
 		// std::cerr << *it << " (" << it.node << ")" << std::endl;
-		
+
 		// Verify node connectivity
 		if(it.node->parent!=0) {
 			if(it.node->prev_sibling==0)
@@ -3907,8 +3907,8 @@ template <class T, class L>
 class SubtreeLabeller {
 public:
     virtual ~SubtreeLabeller() = default;
-    
-	// Returns 
+
+	// Returns
     virtual L label(tree_node_<T, L>* n) = 0;
 };
 
@@ -4132,14 +4132,14 @@ bool Nodemap<T, L, tree_node_allocator>::check_node(tree_node_t* node) const {
     if (it == map_.end()) {
         return false;  // Label not found in map
     }
-    
+
     size_t depth = tr_ptr_->depth(node);
     const node_sets_t& node_sets = it->second;
-    
+
     if (depth >= node_sets.size()) {
         return false;  // Depth out of range
     }
-	
+
 	const node_set_t& node_set = node_sets[depth];
     return node_set.find(node) != node_set.end();
 }
