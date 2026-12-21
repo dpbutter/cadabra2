@@ -14,7 +14,7 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 */
 
@@ -35,12 +35,13 @@ You should have received a copy of the GNU General Public License
 
 #include "tree.hh"
 #include "Multiplier.hh"
+#include "ExLabeller.hh"
 
 namespace cadabra {
 
 	class NTensor;
 	class NInterpolatingFunction;
-	
+
 	typedef Multiplier              multiplier_t;
 	typedef std::set<std::string>   nset_t;
 	typedef std::set<multiplier_t>  rset_t;
@@ -52,6 +53,8 @@ namespace cadabra {
 
 	extern nset_t name_set;
 	extern rset_t rat_set;
+
+	typedef size_t pattern_t;
 
 	/// \ingroup core
 	///
@@ -114,7 +117,7 @@ namespace cadabra {
 			/// content in the `content` variable. Typical tree
 			/// simplifications cannot apply to non-standard nodes.
 			bool is_standard() const;
-				
+
 			bool is_zero() const;
 			bool is_identity() const;
 			bool is_rational() const;
@@ -154,7 +157,7 @@ namespace cadabra {
 	void     flip_sign(rset_t::iterator&);
 	void     half(rset_t::iterator&);
 	void     set(rset_t::iterator&, multiplier_t);
-	
+
 
 	///
 	/// Basic storage class for symbolic mathemematical expressions. The
@@ -165,8 +168,8 @@ namespace cadabra {
 
 //	typedef tree<str_node, std::pmr::polymorphic_allocator<tree_node_<str_node>>> cdb_tree;
 //	extern std::pmr::polymorphic_allocator<tree_node_<str_node>> alloc;
-	typedef tree<str_node, std::pmr::polymorphic_allocator<tree_node_<str_node>>> cdb_tree;
-	
+	typedef tree<str_node, pattern_t, std::pmr::polymorphic_allocator<tree_node_<str_node, pattern_t>>> cdb_tree;
+
 	class Ex : public std::enable_shared_from_this<Ex>, public cdb_tree {
 		public:
 			Ex();
@@ -188,7 +191,7 @@ namespace cadabra {
 			explicit Ex(int, int);
 
 			Ex& operator=(Ex);
-			
+
 			/// Keeping track of what algorithms have done to this expression.
 			/// After a reset_state (or at initialisation), the expression sits
 			/// in the 'checkpointed' state. When an algorithm acts, it can then
@@ -220,7 +223,7 @@ namespace cadabra {
 			///   ex.reset_state()
 			///   while ex.changed():
 			///      [block]
-			
+
 			bool     changed_state();
 
 			/// Test if the expression is a rational number.

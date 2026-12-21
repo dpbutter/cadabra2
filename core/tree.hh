@@ -52,6 +52,8 @@ class SubtreeLabeller;
 template <class T, class L, class tree_node_allocator>
 class Nodemap;
 
+using version_t = uint64_t;
+
 
 /// A node in the tree, combining links to other nodes as well as the actual data.
 template<class T, class L>
@@ -614,6 +616,7 @@ class tree {
 		std::unique_ptr<Nodemap<T, L, tree_node_allocator>> nodemap;
 		void map_on(SubtreeLabeller<T,L>* stl= nullptr);
 		void map_off();
+		bool map_update();
 		bool is_mapped() const;
 
 	private:
@@ -3008,6 +3011,7 @@ void tree<T, L, tree_node_allocator>::debug_verify_consistency() const
 
 	assert(head->get_tree_ptr() == this);
 	assert(feet->get_tree_ptr() == this);
+	if (is_mapped()) assert(nodemap->check_version());
 	}
 
 template <class T, class L, class tree_node_allocator>
@@ -3902,7 +3906,7 @@ typename tree<T, L, tree_node_allocator>::leaf_iterator& tree<T, L, tree_node_al
    }
 
 
-// The labeller for the subtrees is defined and owned by the caller.
+// The labeller for the subtrees is defined elsewhere.
 template <class T, class L>
 class SubtreeLabeller {
 public:
@@ -3910,6 +3914,7 @@ public:
 
 	// Returns
     virtual L label(tree_node_<T, L>* n) = 0;
+	virtual version_t version() = 0;
 };
 
 
@@ -3938,12 +3943,12 @@ class Nodemap {
 		typedef tree_node_<T, L>                   tree_node_t;
 		typedef std::unordered_set<tree_node_t*>   node_set_t;
 		typedef std::vector<node_set_t>            node_sets_t;
-		typedef std::map<L, node_sets_t>  nodemap_t;
+		typedef std::map<L, node_sets_t>           nodemap_t;
 
 		typedef typename tree<T,L,tree_node_allocator>::pre_order_iterator      iterator;
 		typedef typename tree<T,L,tree_node_allocator>::pre_order_iterator      pre_order_iterator;
 		typedef typename tree<T,L,tree_node_allocator>::post_order_iterator     post_order_iterator;
-		typedef typename std::deque<tree_node_t*>::iterator		              queued_iterator;
+		typedef typename std::deque<tree_node_t*>::iterator	                    queued_iterator;
 
 		Nodemap(tree<T,L,tree_node_allocator>* tr_ptr, SubtreeLabeller<T,L>* stl = nullptr) : tr_ptr_(tr_ptr), subtree_labeller_(stl) {build();}
 
@@ -3955,7 +3960,7 @@ class Nodemap {
 
 		// Custom copy constructor
 		Nodemap(const Nodemap& other, tree<T,L,tree_node_allocator>* tr_ptr)
-		: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_) {
+		: tr_ptr_(tr_ptr), subtree_labeller_(other.subtree_labeller_), version_(other.version_) {
 			// Don't copy the map_ - it contains pointers to the other tree's nodes
 			// Instead, rebuild it with the new tree's nodes
 			build();
@@ -3985,6 +3990,11 @@ class Nodemap {
 
 		size_t size();
 
+		// Update the nodemap if version is out of sync
+		bool check_version();
+		bool update();
+
+
 	private:
 		nodemap_t   map_;
 
@@ -3996,6 +4006,8 @@ class Nodemap {
 		node_set_t map_nodes_to_parents_(const node_set_t&);
 		int used_depth_(node_sets_t&) const;
 		void shrink_(node_sets_t&);
+
+		version_t version_;
 
     };
 
@@ -4015,6 +4027,14 @@ void tree<T, L, tree_node_allocator>::map_off()
     }
 
 template <class T, class L, class tree_node_allocator>
+bool tree<T, L, tree_node_allocator>::map_update()
+    {
+	return this->nodemap->update();
+    }
+
+
+
+template <class T, class L, class tree_node_allocator>
 bool tree<T, L, tree_node_allocator>::is_mapped() const
     {
     return this->nodemap != nullptr;
@@ -4027,8 +4047,9 @@ void Nodemap<T, L, tree_node_allocator>::build()
     // Clear the node map, so that we can use `build` to rebuild
     map_.clear();
 	for (auto it = tr_ptr_->begin(); it != tr_ptr_->end(); ++it) {
-    	map_subtree(it);
+    	map_subtree(it, true);
 		}
+	version_ = subtree_labeller_->version();
     }
 
 
@@ -4193,6 +4214,21 @@ void Nodemap<T, L, tree_node_allocator>::shrink_(node_sets_t& node_sets) {
     node_sets.resize(used_depth_(node_sets));
 }
 
+template <class T, class L, class tree_node_allocator>
+bool Nodemap<T, L, tree_node_allocator>::check_version() {
+	return version_ == subtree_labeller_->version();
+}
+
+template <class T, class L, class tree_node_allocator>
+bool Nodemap<T, L, tree_node_allocator>::update() {
+	if (version_ == subtree_labeller_->version()) {
+		return false;
+	} else {
+		build();
+		return true;
+	}
+}
+
 
 template <class T, class L, class tree_node_allocator>
 typename Nodemap<T, L, tree_node_allocator>::node_set_t Nodemap<T, L, tree_node_allocator>::map_nodes_to_parents_(const node_set_t& child_nodes) {
@@ -4205,6 +4241,8 @@ typename Nodemap<T, L, tree_node_allocator>::node_set_t Nodemap<T, L, tree_node_
         parent_nodes.erase(nullptr);
         return parent_nodes;
 }
+
+
 
 
 #endif

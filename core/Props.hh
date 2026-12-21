@@ -5,7 +5,7 @@ Copyright (C) 2001-2014  Kasper Peeters <kasper.peeters@phi-sci.com>
 
 This program is free software: you can redistribute it and/or
 modify it under the terms of the GNU General Public License as
-	published by the Free Software Foundation, either version 3 of the
+published by the Free Software Foundation, either version 3 of the
 License, or (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
@@ -40,7 +40,7 @@ namespace cadabra {
 	class Accent;
 	class LaTeXForm;
 	class Ex_comparator;
-	
+
 	class pattern {
 		public:
 			pattern();
@@ -56,7 +56,7 @@ namespace cadabra {
 			/// matching when the property for which we need it cannot
 			/// rely on such child node properties, e.g. Accent; see the
 			/// specialisation in get below.
-			
+
 			bool match(const Properties&, const Ex::iterator&, bool ignore_parent_rel=false, bool ignore_properties=false) const;
 			bool children_wildcard() const;
 
@@ -245,7 +245,7 @@ namespace cadabra {
 
 	class Properties {
 		public:
-	
+
 			// Class to store names and std::type_index for property objects
 			class registered_property_map_t {
 				public:
@@ -266,7 +266,7 @@ namespace cadabra {
 
 					// Register the type of an object. Usage: `register_type(prop);`
 					void register_type(const property* prop);
-					
+
 				private:
 					// Dictionary from type_index to human readable name.
 					std::map<std::type_index, std::string>       types_to_names_;
@@ -274,11 +274,11 @@ namespace cadabra {
 					std::multimap<std::string, std::type_index>  names_to_types_;
 
 
-				};			
+				};
 			/// Registering properties.  When inserting a property or
 			/// list_property, ownership of the property gets transferred to
 			/// this class.
-			
+
 			// FIXME: register_property does not seem to be used.
 			void                          register_property(property* (*)(), const std::string& name);
 
@@ -303,7 +303,7 @@ namespace cadabra {
 			///
 			/// When we delete properties, we check the pats map to see if the reference count
 			/// for that property has dropped to zero.
-			
+
 			// typedef std::multimap<nset_t::iterator, pat_prop_pair_t, nset_it_less>  property_map_t;
 			// typedef std::multimap<const property *, pattern *>                      pattern_map_t;
 
@@ -321,9 +321,9 @@ namespace cadabra {
 			// property_map_t  props;  // pattern -> property
 			// pattern_map_t   pats;   // property -> pattern; for list properties, patterns are stored here in order
 
-			typedef std::multimap<const property *, pattern *>				propmap_t;
-			typedef std::map<std::type_index, propmap_t>				    typemap_t;
-			typedef std::map<nset_t::iterator, typemap_t, nset_it_less>		namemap_t;
+			typedef std::multimap<const property *, pattern *>            propmap_t;
+			typedef std::map<std::type_index, propmap_t>                  typemap_t;
+			typedef std::map<nset_t::iterator, typemap_t, nset_it_less>   namemap_t;
 
 			typemap_t  pats_dict;
 			namemap_t  props_dict;
@@ -370,7 +370,7 @@ namespace cadabra {
 			// Equivalent search: given a node, get a pattern of equivalents.
 			//		property_map_t::iterator      get_equivalent(Ex::iterator,
 			//																	  property_map_t::iterator=props.begin());
-					
+
 			/// Erases property completely.
 			void erase(const property*);
 			/// Erases pattern from a given property, leaving other patterns alone.
@@ -386,13 +386,13 @@ namespace cadabra {
 			void insert_prop(const Ex&, const property *);
 			const list_property* insert_list_prop(const std::vector<Ex>&, const list_property *);
 			bool check_label(const property *, const std::string&) const;
-			bool check_label(const labelled_property *, const std::string&) const;			
+			bool check_label(const labelled_property *, const std::string&) const;
 			// Search through pointers
 			bool has(const property *, Ex::iterator);
 			// Find serial number of a pattern in a given list property
 			int  serial_number(const property *, const pattern *) const;
 			Ex_comparator *create_comparator() const;
-			void           destroy_comparator(Ex_comparator *) const;			
+			void           destroy_comparator(Ex_comparator *) const;
 
 
 
@@ -404,7 +404,7 @@ namespace cadabra {
 			 * ------------------
 			 * The internal structure of Properties can be abstracted away with the below
 			 * iterator_base type, which is templated for const and non-const variants.
-			 * 
+			 *
 			 * It is an iterator over a typemap_t that maps a property type
 			 * to a propmap_t, which is a multimap over property/pattern pairs. Explicitly,
 			 *   typemap_t = std::map<std::type_index, propmap_t>
@@ -413,7 +413,7 @@ namespace cadabra {
 			 * The iterator_base contains an outer iterator over the typemap and an inner iterator
 			 * over the propmaps to which the typemap points. Dereferencing it dereferences the inner
 			 * iterator.
-			 * 
+			 *
 			 **************************************************************************************/
 			template<bool IsConst>
 			class iterator_base {
@@ -534,7 +534,7 @@ namespace cadabra {
 				if (it == props_dict.end()) return Properties::const_iterator{true};
 				else return Properties::const_iterator(&(it->second));
 			}
-			
+
 			iterator end() noexcept {return Properties::iterator(/*is_end=*/ true);}
 			const_iterator end() const noexcept {return Properties::const_iterator(/*is_end=*/ true);}
 			iterator end(nset_t::iterator name) noexcept {return Properties::iterator(/*is_end=*/ true);}
@@ -590,6 +590,10 @@ namespace cadabra {
 				return {Properties::const_iterator{&pats_dict, it, range.first}, Properties::const_iterator{&pats_dict, it, range.second}};
 			}
 
+
+		public:
+
+
 		};
 
 	template<class T>
@@ -627,7 +631,7 @@ namespace cadabra {
 		bool inherits = false;
 		//std::cerr << *it->name_only() << std::endl;
 		//	std::cerr << props.size() << std::endl;
-		
+
 		// First look for properties of the node itself. Go through the loop twice:
 		// once looking for patterns which do not have wildcards, and then looking
 		// for wildcard patterns.
@@ -641,7 +645,7 @@ namespace cadabra {
 			ignore_properties=true;
 
 		// Outer loop runs first with wildcards = false, second (if needed) with wildcards = true
-		
+
 		for(;;) {
 			// first pass: wildcards == false
 			// second pass (optional): wildcards == true
@@ -670,7 +674,7 @@ namespace cadabra {
 						assert(ret.first);
 						ret.second = walk->second;
 						if(check_label(ret.first, label)) {
-							if(doserial) 
+							if(doserial)
 								serialnum=serial_number( walk->first, walk->second);
 							break;
 						}
@@ -702,7 +706,7 @@ namespace cadabra {
 				walk.next_proptype();
 			}
 		}
-		
+
 		// If no property was found, figure out whether a property is inherited from a child node.
 		if(!ret.first && inherits) {
 			//		std::cout << "no match but perhaps inheritance?" << std::endl;
@@ -745,13 +749,13 @@ namespace cadabra {
 	const T* Properties::get(Ex::iterator it1, Ex::iterator it2, int& serialnum1, int& serialnum2, bool ignore_parent_rel) const
 		{
 		bool inherits1=false, inherits2=false;
-		
+
 		// Find all common properties of it1 and it2
 		auto walk1 = begin(it1->name_only());
 		auto walk2 = begin(it2->name_only());
 		auto end1 = end(it1->name_only());
 		auto end2 = end(it2->name_only());
-		
+
 		// For current properties implementation, end1 == end2 == end()
 
 		while (walk1 != end1 && walk2 != end2) {
@@ -804,7 +808,7 @@ namespace cadabra {
 							}
 						}
 						// assert(match1_found && match2_found)
-						
+
 						// accept if properties are the same and patterns are not
 						if ((ppit1->first == ppit2->first) && (ppit1->second != ppit2->second)) {
 							serialnum1=serial_number( ppit1->first, ppit1->second );
