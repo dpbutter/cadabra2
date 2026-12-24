@@ -292,6 +292,14 @@ namespace cadabra {
 		factor_moving_signs.clear();
 		}
 
+	void Ex_comparator::reset()
+		{
+		clear();
+		term_ratio=0;
+		lhs_contains_dummies=false;
+		value_matches_index=false;
+		}
+
 	Ex_comparator::match_t Ex_comparator::match_subtree(const Ex& tr, Ex::iterator i1, Ex::iterator i2, Ex::iterator conditions)
 		{
 		auto ret = equal_subtree(i1, i2);
@@ -434,7 +442,7 @@ namespace cadabra {
 		}
 
 	Ex_comparator::Ex_comparator(const Properties& k)
-		: properties(k), value_matches_index(false)
+		: lhs_contains_dummies(false), properties(k), value_matches_index(false)
 		{
 		}
 

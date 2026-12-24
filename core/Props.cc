@@ -694,9 +694,7 @@ void Properties::destroy_comparator(Ex_comparator *c) const
 	// small pool suffices. Reset the comparator to the state of a freshly
 	// constructed one before putting it back.
 	if(comparator_pool_.size()<64) {
-		c->clear();
-		c->set_value_matches_index(false);
-		c->lhs_contains_dummies=false;
+		c->reset();
 		comparator_pool_.push_back(c);
 		}
 	else delete c;
