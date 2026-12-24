@@ -51,6 +51,21 @@ On top of the merges:
    for the many rules rejected by name. Main script 1.270 s -> 1.200 s (-5.5%, medians of 15
    alternating runs each).
 
+5. **Cheaper index classification** (`core/IndexClassifier.cc/.hh`, `core/Algorithm.cc`). Index map
+   entries are moved between maps (C++17 `merge`/`extract`) instead of copied, and intersecting with
+   an empty map returns at once. `check_indices` does all the checks of `classify_indices` without
+   returning the indices of sums; `rename_replacement_dummies` uses it when there are no indices
+   outside the replacement (81% of its 6399 calls in the main script), and so does
+   `check_index_consistency`. Main script 1.230 s -> 1.120 s (-9%, medians of 15 alternating runs
+   each). Checked by running the original classifier side by side in a scratch build: no difference
+   in contents, order or error message in about 350000 calls. Test: `tests/dummies.cdb` test09 (also
+   passes on `master`).
+
+   Do not skip the classification altogether in that case: doing so in six
+   algorithms saved about the same (0.13 s against 0.11 s, not measured side by side), but lost
+   errors. For example, `distribute` on the product `a*b` of two Python expressions then no longer
+   reports an index which occurs three times.
+
 The user's `prop_enhacements` (type-grouped property dictionary, Python property dictionary) is
 **not** included: once the caches are in it adds no speed (3.43 s against 3.39 s), and it changes
 which property wins when several match the same object (declaration order on `master`; by type,
@@ -150,7 +165,8 @@ Peak RSS of the main script (median of 5): `master` 154.0 MB, `Lazy_Ex` only 154
    (`nset_t` iterators compared by their text). Where order does not matter, compare the interned
    iterators/pointers instead, or use hash maps.
 5. **`rename_replacement_dummies` / `classify_indices`** (15% inside `substitute`): index
-   classification per replacement; look for repeated work across rules and terms.
+   classification per replacement. Partly done, see above: 0.11 s on the main script. Still open:
+   repeated work across rules and terms.
 6. **Start-up**: importing sympy and matplotlib takes 0.27 s per process. Not a target (user's
    decision, 2026-12-24): it is a one-time cost which only shows because the test scripts are small.
 7. **`subtree_compare`** (10.5% self): the core comparison; check for avoidable calls (e.g. maps
