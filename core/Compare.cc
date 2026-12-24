@@ -1679,7 +1679,9 @@ namespace cadabra {
 					auto fnd=replacement_map.find({lhs, Lazy_Ex::repl_t::same});
 //					std::cerr << "finding " << lhs << std::endl;
 					if(fnd!=replacement_map.end()) {
-						auto tn=fnd->second.resolve().begin();
+						// Keep the resolved Ex alive while tn is used.
+						Ex resolved=fnd->second.resolve();
+						auto tn=resolved.begin();
 //						std::cerr << tn << std::endl;
 						if(tn->is_rational())
 							mlhs=*tn->multiplier;
@@ -1700,7 +1702,9 @@ namespace cadabra {
 				if(rhs->is_rational()==false) {
 					auto fnd=replacement_map.find({rhs, Lazy_Ex::repl_t::same});
 					if(fnd!=replacement_map.end()) {
-						auto tn=fnd->second.resolve().begin();
+						// Keep the resolved Ex alive while tn is used.
+						Ex resolved=fnd->second.resolve();
+						auto tn=resolved.begin();
 						if(tn->is_rational())
 							mrhs=*tn->multiplier;
 						else {
