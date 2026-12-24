@@ -26,6 +26,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <map>
 #include <list>
 #include <type_traits>
+#include <typeinfo>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 #include "Storage.hh"
 
 namespace cadabra {
@@ -184,7 +188,47 @@ namespace cadabra {
 		private:
 			bool                parse_one_argument(Ex::iterator arg, keyval_t& keyvals);
 			bool hidden_;
+
+			/// Memoised results of `dynamic_cast` from this property to
+			/// other property types, keyed on the address of the target
+			/// `type_info`; see `property_cast`. The dynamic type of a
+			/// property object never changes, so entries never go
+			/// stale. A failed cross-cast on the property hierarchy
+			/// (virtual and multiple inheritance) is expensive, and the
+			/// property lookup in `Properties::get` does very many of
+			/// them. Copies of a property start with an empty cache.
+			/// Not thread-safe (nor is the rest of `Properties`).
+			class cast_cache_t {
+				public:
+					cast_cache_t() {}
+					cast_cache_t(const cast_cache_t&) {}
+					cast_cache_t& operator=(const cast_cache_t&) { return *this; }
+
+					std::vector<std::pair<const std::type_info *, const void *>> entries;
+				};
+			mutable cast_cache_t cast_cache_;
+
+			template<class T> friend const T* property_cast(const property *);
 		};
+
+	/// Equivalent to `dynamic_cast<const T *>(p)` for a property
+	/// pointer `p`, but caching the result in the property object, so
+	/// that repeated casts to the same type are cheap. Note that
+	/// `typeid(T)` can have different addresses in different shared
+	/// objects; that only leads to duplicate cache entries, never to
+	/// wrong results.
+
+	template<class T>
+	inline const T* property_cast(const property *p)
+		{
+		const std::type_info *key=&typeid(T);
+		for(const auto& e: p->cast_cache_.entries)
+			if(e.first==key)
+				return static_cast<const T *>(e.second);
+		const T *ret=dynamic_cast<const T *>(p);
+		p->cast_cache_.entries.emplace_back(key, static_cast<const void *>(ret));
+		return ret;
+		}
 
 	class labelled_property : virtual public property {
 		public:
@@ -241,6 +285,11 @@ namespace cadabra {
 
 	class Properties {
 		public:
+			Properties();
+			Properties(const Properties&) = delete;
+			Properties& operator=(const Properties&) = delete;
+			~Properties();
+
 			// Registering property types.
 			class registered_property_map_t {
 				public:
@@ -277,10 +326,15 @@ namespace cadabra {
 
 			void        clear();
 
+			/// Counter which changes whenever the property dictionary
+			/// (`props` or `pats`) changes. Used to invalidate caches.
+			uint64_t    version() const;
+
 			/// The following two maps own the pointers to the properties and patterns stored
 			/// in them; use clear() to clean up. Note that pointers can sit in in more than one
 			/// entry in this map (when they are pointing to list_property objects, which are
-			/// shared between patterns).
+			/// shared between patterns). Only modify them through the member
+			/// functions of this class, since lookups are cached (see `version()`).
 			property_map_t  props;  // pattern -> property
 			pattern_map_t   pats;   // property -> pattern; for list properties, patterns are stored here in order
 
@@ -322,6 +376,54 @@ namespace cadabra {
 			//																	  property_map_t::iterator=props.begin());
 
 		private:
+			/// The property entries for a given node name which can be
+			/// cast to a given property type T, in the order in which
+			/// `get_with_pattern_ext` has to try them (non-wildcard
+			/// patterns first, then patterns with a range wildcard as
+			/// only child), together with the result of that cast. The
+			/// `inherits` flag records whether any entry for this name
+			/// is a `PropertyInherit` or `Inherit<T>`.
+			struct prop_candidate_t {
+				const pattern  *pat;
+				const property *prop;
+				const void     *cast;  // `property_cast<T>(prop)`
+				};
+			struct prop_candidates_t {
+				std::vector<prop_candidate_t> list;
+				bool                          inherits=false;
+				};
+			struct candidate_key_hash {
+				size_t operator()(const std::pair<const void *, const void *>& k) const
+					{
+					return std::hash<const void *>()(k.first) ^ (std::hash<const void *>()(k.second)*1000003u);
+					}
+				};
+			typedef std::unordered_map<std::pair<const void *, const void *>, prop_candidates_t,
+			                           candidate_key_hash> candidate_cache_t;
+
+			/// Return the (cached) candidates for node name `name` and
+			/// property type T. The cache is keyed on the address of
+			/// the name in `name_set` and on `typeid(T)`, and is
+			/// dropped as a whole whenever `version()` changes. The
+			/// returned reference stays valid until then (adding
+			/// entries to an `unordered_map` does not invalidate
+			/// references to other entries, so lookups can nest).
+			template<class T> const prop_candidates_t& candidates(nset_t::iterator name) const;
+
+			mutable candidate_cache_t cand_cache_;
+			mutable uint64_t          cand_cache_version_;
+			uint64_t                  version_;
+
+			/// Call after every change to `props` or `pats`. Must be
+			/// called after the change is complete: `insert_prop` runs
+			/// property lookups (through pattern matching) before it
+			/// edits the maps, and those lookups refill the caches.
+			void           dictionary_changed();
+
+			/// Comparator objects for property lookups are reused,
+			/// since constructing one for every `get` is expensive.
+			mutable std::vector<Ex_comparator *> comparator_pool_;
+
 			// Insert a property. Do not use this directly, use the public
 			// interface `master_insert` instead.
 			void insert_prop(const Ex&, const property *);
@@ -335,6 +437,40 @@ namespace cadabra {
 			Ex_comparator *create_comparator() const;
 			void           destroy_comparator(Ex_comparator *) const;			
 		};
+
+	template<class T>
+	const Properties::prop_candidates_t& Properties::candidates(nset_t::iterator name) const
+		{
+		if(cand_cache_version_!=version_) {
+			cand_cache_.clear();
+			cand_cache_version_=version_;
+			}
+		auto key=std::make_pair(static_cast<const void *>(&*name), static_cast<const void *>(&typeid(T)));
+		auto fnd=cand_cache_.find(key);
+		if(fnd!=cand_cache_.end())
+			return fnd->second;
+
+		prop_candidates_t cands;
+		std::pair<property_map_t::const_iterator, property_map_t::const_iterator> pit=props.equal_range(name);
+		// Go through the entries twice: first collect the patterns which do not
+		// have wildcards, then the wildcard patterns.
+		for(int pass=0; pass<2; ++pass) {
+			bool wildcards=(pass==1);
+			for(auto walk=pit.first; walk!=pit.second; ++walk) {
+				if(wildcards!=(*walk).second.first->children_wildcard())
+					continue;
+				const property *prop=(*walk).second.second;
+				const T *cast=property_cast<T>(prop);
+				if(cast)
+					cands.list.push_back(prop_candidate_t{(*walk).second.first, prop, static_cast<const void *>(cast)});
+				if(property_cast<PropertyInherit>(prop))
+					cands.inherits=true;
+				else if(property_cast<Inherit<T>>(prop))
+					cands.inherits=true;
+				}
+			}
+		return cand_cache_.emplace(key, std::move(cands)).first->second;
+		}
 
 	template<class T>
 	const T* Properties::get(Ex::iterator it, bool ignore_parent_rel) const
@@ -354,9 +490,21 @@ namespace cadabra {
 	std::pair<const T*, const pattern *> Properties::get_with_pattern(Ex::iterator it, int& serialnum, const std::string& label,
 																							bool doserial, bool ignore_parent_rel) const
 		{
+		// Most lookups find no property of the requested type at all; in that
+		// case we do not need a comparator.
+		const prop_candidates_t& cands=candidates<T>(it->name_only());
+		if(cands.list.empty() && (!cands.inherits || std::is_same<T, LaTeXForm>::value))
+			return std::pair<const T*, const pattern *>(0, 0);
+
 		Ex_comparator *compptr = create_comparator();
-		// FIXME: catch and rethrow all exceptions so we do not leak memory
-		auto ret = get_with_pattern_ext<T>(it, *compptr, serialnum, label, doserial, ignore_parent_rel);
+		std::pair<const T*, const pattern *> ret;
+		try {
+			ret = get_with_pattern_ext<T>(it, *compptr, serialnum, label, doserial, ignore_parent_rel);
+			}
+		catch(...) {
+			destroy_comparator(compptr);
+			throw;
+			}
 		destroy_comparator(compptr);
 		return ret;
 		}
@@ -371,15 +519,6 @@ namespace cadabra {
 		ret.second=0;
 		bool inherits=false;
 
-		//std::cerr << *it->name_only() << std::endl;
-		//	std::cerr << props.size() << std::endl;
-		std::pair<property_map_t::const_iterator, property_map_t::const_iterator> pit=props.equal_range(it->name_only());
-
-		// First look for properties of the node itself. Go through the loop twice:
-		// once looking for patterns which do not have wildcards, and then looking
-		// for wildcard patterns.
-		bool wildcards=false;
-
 		// For some properties, we cannot lookup properties lower down the
 		// tree, because it would lead to an endless recursion (and it would
 		// not make sense anyway). At the moment, this is only for Accent.
@@ -387,38 +526,24 @@ namespace cadabra {
 		if(std::is_same<T, Accent>::value)
 			ignore_properties=true;
 		
-		for(;;) {
-			property_map_t::const_iterator walk=pit.first;
-			while(walk!=pit.second) {
-				if(wildcards==(*walk).second.first->children_wildcard()) {
-					// First check property type; a dynamic cast is much faster than a pattern match.
-					ret.first=dynamic_cast<const T *>((*walk).second.second);
-					if(ret.first) {
-						if((*walk).second.first->match_ext(*this, it, comp, ignore_parent_rel, ignore_properties)) {
-							ret.second=(*walk).second.first;
-							if(!check_label(ret.first, label)) 
-								ret.first=0;
-							else {
-								if(doserial) 
-									serialnum=serial_number( (*walk).second.second, (*walk).second.first );
-								break;
-								}
-							}
-						}
+		// First look for properties of the node itself. The candidates are
+		// the entries for this name which have a property of type T,
+		// non-wildcard patterns first; only their patterns need matching.
+		const prop_candidates_t& cands=candidates<T>(it->name_only());
+		for(const auto& cand: cands.list) {
+			if(cand.pat->match_ext(*this, it, comp, ignore_parent_rel, ignore_properties)) {
+				ret.second=cand.pat;
+				ret.first=static_cast<const T *>(cand.cast);
+				if(!check_label(ret.first, label))
 					ret.first=0;
-					if(dynamic_cast<const PropertyInherit *>((*walk).second.second))
-						inherits=true;
-					else if(dynamic_cast<const Inherit<T> *>((*walk).second.second))
-						inherits=true;
+				else {
+					if(doserial)
+						serialnum=serial_number( cand.prop, cand.pat );
+					break;
 					}
-				++walk;
 				}
-			if(!wildcards && !ret.first) {
-				//			std::cerr << "not yet found, switching to wildcards" << std::endl;
-				wildcards=true;
-				}
-			else break;
 			}
+		inherits=cands.inherits;
 
 		// Do not walk down the tree if the property cannot be passed up the tree.
 		// FIXME: see issue/259.
@@ -478,12 +603,12 @@ namespace cadabra {
 		property_map_t::const_iterator walk1=pit1.first;
 		while(walk1!=pit1.second) {
 			if((*walk1).second.first->match(*this, it1, ignore_parent_rel)) { // match for object 1 found
-				ret1=dynamic_cast<const T *>((*walk1).second.second);
+				ret1=property_cast<T>((*walk1).second.second);
 				if(ret1) { // property of the right type found for object 1
 					property_map_t::const_iterator walk2=pit2.first;
 					while(walk2!=pit2.second) {
 						if((*walk2).second.first->match(*this, it2, ignore_parent_rel)) { // match for object 2 found
-							ret2=dynamic_cast<const T *>((*walk2).second.second);
+							ret2=property_cast<T>((*walk2).second.second);
 							if(ret2) { // property of the right type found for object 2
 								if(ret1==ret2 && walk1!=walk2) { // accept if properties are the same and patterns are not
 									serialnum1=serial_number( (*walk1).second.second, (*walk1).second.first );
@@ -493,12 +618,12 @@ namespace cadabra {
 									}
 								}
 							}
-						if(dynamic_cast<const PropertyInherit *>((*walk2).second.second))
+						if(property_cast<PropertyInherit>((*walk2).second.second))
 							inherits2=true;
 						++walk2;
 						}
 					}
-				if(dynamic_cast<const PropertyInherit *>((*walk1).second.second))
+				if(property_cast<PropertyInherit>((*walk1).second.second))
 					inherits1=true;
 				}
 			++walk1;

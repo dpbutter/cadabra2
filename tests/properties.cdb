@@ -20,3 +20,96 @@ def test02():
         print("Test 02 passed")
 
 test02()
+
+def test03():
+    __cdbkernel__=create_scope()
+    # Redeclaring a property of the same type on a pattern replaces the
+    # old one; lookups done before the redeclaration must not leak into
+    # lookups done after it. The pattern match needs the Indices.
+    {m,n,p,q}::Indices(vector).
+    A_{m n}::TableauSymmetry(shape={2}, indices={0,1}).
+    ex:=A_{n m};
+    canonicalise(ex)
+    assert(ex==$A_{m n}$)
+    A_{m n}::TableauSymmetry(shape={1,1}, indices={0,1}).
+    ex:=A_{n m};
+    canonicalise(ex)
+    assert(ex==$-A_{m n}$)
+    p = TableauSymmetry.get($A_{p q}$)
+    assert(p is not None)
+    # Same for a property without arguments, declared again on the
+    # same pattern (the old property object gets deleted).
+    B_{m n}::AntiSymmetric.
+    ex:=B_{n m} + B_{m n};
+    canonicalise(ex)
+    assert(ex==0)
+    B_{m n}::AntiSymmetric.
+    ex:=B_{q p};
+    canonicalise(ex)
+    assert(ex==$-B_{p q}$)
+    print("Test 03 passed")
+
+test03()
+
+def test04():
+    __cdbkernel__=create_scope()
+    # Matching an existing pattern during the insertion of a new
+    # property itself does property lookups (here: Accent on \mybar, from
+    # the pattern matcher). Those must not hide the new property.
+    \mybar{A}::Accent.
+    assert(Accent.get($\mybar{A}$) is not None)
+    assert(Accent.get($\mybar{B}$) is None)
+    \mybar{B}::Accent.
+    assert(Accent.get($\mybar{B}$) is not None)
+    assert(Accent.get($\mybar{A}$) is not None)
+    # Replace an existing entry (the old property object is deleted).
+    \mybar{A}::Accent.
+    assert(Accent.get($\mybar{A}$) is not None)
+    assert(Accent.get($\mybar{B}$) is not None)
+    assert(Accent.get($\mybar{C}$) is None)
+    print("Test 04 passed")
+
+test04()
+
+def test05():
+    __cdbkernel__=create_scope()
+    # A property declared after a lookup which found nothing is found
+    # afterwards, also for inherited properties and for index sets.
+    assert(Symmetric.get($S_{a b}$) is None)
+    assert(Indices.get($a$, ignore_parent_rel=True) is None)
+    ex:=S_{b a};
+    canonicalise(ex)
+    assert(ex==$S_{b a}$)
+    {a,b,c}::Indices(vector).
+    S_{a b}::Symmetric.
+    assert(Symmetric.get($S_{a b}$) is not None)
+    assert(Indices.get($a$, ignore_parent_rel=True) is not None)
+    ex:=S_{b a};
+    canonicalise(ex)
+    assert(ex==$S_{a b}$)
+    # A property inherited through an Accent declared later.
+    assert(Symmetric.get($\mybar{S_{a b}}$) is None)
+    \mybar{#}::Accent.
+    assert(Symmetric.get($\mybar{S_{a b}}$) is not None)
+    assert(Symmetric.get($\mybar{S_{b c}}$) is not None)
+    print("Test 05 passed")
+
+test05()
+
+def test06():
+    __cdbkernel__=create_scope()
+    # List properties shared between objects.
+    {A,B}::AntiCommuting.
+    {B,C}::AntiCommuting.
+    ex:=B A + C B + C A;
+    sort_product(ex)
+    assert(ex==$-A B - B C + A C$)
+    {C,D}::AntiCommuting.
+    ex:=B A + C B + C A + D C + D A;
+    sort_product(ex)
+    assert(ex==$-A B - B C + A C - C D + A D$)
+    ex:=A A;
+    sort_product(ex)
+    print("Test 06 passed")
+
+test06()
