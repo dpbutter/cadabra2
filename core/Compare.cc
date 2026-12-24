@@ -177,7 +177,9 @@ namespace cadabra {
 	}
 
 	bool operator==(const Lazy_Ex& first, const Lazy_Ex& second) {
-		return subtree_compare(nullptr, first.it, second.it, -2, true, 0, true, first.op, second.op) == 0;
+		// Unlike the map ordering above, compare the top-level multiplier too:
+		// numbers differ only in their multiplier.
+		return subtree_compare(nullptr, first.it, second.it, -2, true, -2, true, first.op, second.op) == 0;
 	}
 
 

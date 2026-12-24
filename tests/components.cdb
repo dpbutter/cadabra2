@@ -866,3 +866,14 @@ def test43():
     assert(tst==0)
 
 test43()
+
+def test44():
+    __cdbkernel__=create_scope()
+    {m,n}::Indices(values={0,1}).
+    ex:= A_{m m};
+    evaluate(ex, $A_{0 1}=x, A_{1 0}=w, A_{0 0}=y, A_{1 1}=z$, rhsonly=True);
+    tst:= y + z - @(ex);
+    assert(tst==0)
+    print("Test 44 passed")
+
+test44()
