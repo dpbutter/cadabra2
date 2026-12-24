@@ -527,9 +527,7 @@ index_iterator Algorithm::end_index(iterator it) const
 bool Algorithm::check_index_consistency(iterator it) const
 	{
 	IndexClassifier ic(kernel);
-	
-	IndexClassifier::index_map_t ind_free, ind_dummy;
-	ic.classify_indices(it,ind_free,ind_dummy);
+	ic.check_indices(it);
 	return true;
 	}
 
@@ -675,6 +673,13 @@ bool Algorithm::rename_replacement_dummies(iterator two, bool still_inside_algo)
 		}
 	else {
 		ic.classify_indices_up(two, ind_free_full, ind_dummy_full); // the indices in everything except the replacement
+		}
+	// All renaming below is to avoid clashes between the replacement and the
+	// indices outside of it. If there are none of the latter, we only need to
+	// check that the replacement is consistent.
+	if(ind_free_full.empty() && ind_dummy_full.empty()) {
+		ic.check_indices(two);
+		return true;
 		}
 	ic.classify_indices(two, ind_free, ind_dummy); // the indices in the replacement subtree
 #ifdef DEBUG

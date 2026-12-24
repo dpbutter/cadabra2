@@ -134,3 +134,39 @@ def test08():
    print("Test 08 passed")
 
 test08()
+
+# Inconsistent indices should be reported, both when an expression is
+# entered and when an algorithm runs into them.
+def test09():
+   __cdbkernel__=create_scope()
+   {m,n,p}::Indices(vector).
+   def error(fun):
+      try:
+         fun()
+      except RuntimeError as e:
+         return str(e)
+      return ""
+   def product(a, b):
+      # Multiplying in Python does not check the indices.
+      ex=a*b
+      distribute(ex)
+   def rule(rl):
+      ex:= B+C.
+      substitute(ex, rl)
+   assert "Triple index" in error(lambda: Ex(r"A_{m} B_{m} C_{m}"))
+   assert "Free indices" in error(lambda: Ex(r"A_{m} + B_{n}"))
+   assert "Free indices" in error(lambda: Ex(r"A_{m} = B_{n}"))
+   print("Test 09a passed")
+   for a, b in [($A_{m} A_{m}$, $C_{m} (D+E)$), ($A_{m} B_{m}$, $C_{m} (D_{n}+E_{n})$)]:
+      assert "Triple index" in error(lambda: product(a, b))
+   print("Test 09b passed")
+   assert "Free indices" in error(lambda: rule($B -> D_{n}+E$))
+   assert "Triple index" in error(lambda: rule($B -> D_{m} D_{m} D_{m}$))
+   print("Test 09c passed")
+   # Consistent ones still work.
+   ex:= A_{m} A_{m} (D_{n}+E_{n}).
+   distribute(ex)
+   assert ex==$A_{m} A_{m} D_{n} + A_{m} A_{m} E_{n}$
+   print("Test 09d passed")
+
+test09()

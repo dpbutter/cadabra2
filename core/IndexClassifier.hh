@@ -56,7 +56,16 @@ namespace cadabra {
          /// Classify indices top-down, that is, finds the free indices and all dummy
          /// index pairs used in the full subtree below a given node.
 
-			void     classify_indices(Ex::iterator, index_map_t& ind_free, index_map_t& ind_dummy) const;
+			void     classify_indices(Ex::iterator it, index_map_t& ind_free, index_map_t& ind_dummy) const
+				{
+				classify_indices(it, ind_free, ind_dummy, false);
+				}
+
+			/// Do the consistency checks of `classify_indices` on the subtree below a
+			/// given node (throwing the same exceptions), without returning the indices.
+			/// Cheaper for long sums.
+
+			void     check_indices(Ex::iterator) const;
 			
 			int      max_numbered_name_one(const std::string& nm, const index_map_t * one) const;
 			int      max_numbered_name(const std::string&, const index_map_t *m1, const index_map_t *m2=0,
@@ -74,6 +83,10 @@ namespace cadabra {
 
 		protected:
 			const Kernel& kernel;
+
+		private:
+			/// If 'check_only' is true and the node is a sum or equality, the maps are not filled.
+			void     classify_indices(Ex::iterator, index_map_t& ind_free, index_map_t& ind_dummy, bool check_only) const;
 
 		};
 

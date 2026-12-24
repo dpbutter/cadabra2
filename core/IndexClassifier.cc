@@ -56,6 +56,8 @@ void IndexClassifier::fill_map(index_map_t& mp, Ex::sibling_iterator st, Ex::sib
 
 void IndexClassifier::determine_intersection(index_map_t& one, index_map_t& two, index_map_t& target, bool move_out)  const
 	{
+	if(one.empty() || two.empty()) return;
+
 	index_map_t::iterator it1=one.begin();
 	while(it1!=one.end()) {
 		const Coordinate *cdn=kernel.properties.get<Coordinate>(it1->second, true);
@@ -71,15 +73,17 @@ void IndexClassifier::determine_intersection(index_map_t& one, index_map_t& two,
 					//						std::cerr << tr << std::endl;
 					//						throw ConsistencyException("Fixed index pair with two upper or two lower indices "+ *it1->second->name + " found.");
 					//						}
-					target.insert((*it2));
 					if(move_out) {
 						index_map_t::iterator nxt=it2;
 						++nxt;
-						two.erase(it2);
+						target.insert(two.extract(it2));
 						it2=nxt;
 						move_this_one=true;
 						}
-					else ++it2;
+					else {
+						target.insert(*it2);
+						++it2;
+						}
 					}
 				else ++it2;
 				}
@@ -87,8 +91,7 @@ void IndexClassifier::determine_intersection(index_map_t& one, index_map_t& two,
 			if(move_this_one && move_out) {
 				index_map_t::iterator nxt=it1;
 				++nxt;
-				target.insert(*it1);
-				one.erase(it1);
+				target.insert(one.extract(it1));
 				it1=nxt;
 				}
 			else ++it1;
@@ -97,8 +100,7 @@ void IndexClassifier::determine_intersection(index_map_t& one, index_map_t& two,
 				if(move_this_one && move_out) {
 					index_map_t::iterator nxt=it1;
 					++nxt;
-					target.insert(*it1);
-					one.erase(it1);
+					target.insert(one.extract(it1));
 					it1=nxt;
 					}
 				else ++it1;
@@ -140,9 +142,8 @@ void IndexClassifier::classify_add_index(Ex::iterator it, index_map_t& ind_free,
 				if(ind && ind->position_type==Indices::fixed && it->fl.parent_rel==fnd->second->fl.parent_rel) {
 					throw ConsistencyException("Fixed index pair with two upper or two lower indices found.");
 					}
-				ind_dummy.insert(*fnd);
+				ind_dummy.insert(ind_free.extract(fnd));
 				ind_dummy.insert(index_map_t::value_type(Ex(it), it));
-				ind_free.erase(fnd);
 				}
 			else {
 				// std::cerr << "not yet found; after insertion" << std::endl;
@@ -204,11 +205,11 @@ loopie:
 					if(must_be_empty.size()>0)
 						throw ConsistencyException("Double index pair occurred.");
 
-					ind_dummy.insert(factor_dummy.begin(), factor_dummy.end());
+					ind_dummy.merge(factor_dummy);
 					index_map_t new_dummy;
 					determine_intersection(factor_free, ind_free, new_dummy, true);
-					ind_free.insert(factor_free.begin(), factor_free.end());
-					ind_dummy.insert(new_dummy.begin(), new_dummy.end());
+					ind_free.merge(factor_free);
+					ind_dummy.merge(new_dummy);
 					}
 				else {
 					//					ind_free.insert(free_so_far.begin(), free_so_far.end());
@@ -271,7 +272,7 @@ void IndexClassifier::dumpmap(std::ostream& str, const index_map_t& mp) const
 	str << std::endl;
 	}
 
-void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, index_map_t& ind_dummy) const
+void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, index_map_t& ind_dummy, bool check_only) const
 	{
 	const IndexInherit *inh=kernel.properties.get<IndexInherit>(it);
 	if(*it->name=="\\sum" || *it->name=="\\equals") {
@@ -353,8 +354,10 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 					is_first_term=false;
 					}
 
-				ind_dummy.insert(term_dummy.begin(), term_dummy.end());
-				ind_free.insert(term_free.begin(), term_free.end());
+				if(!check_only) {
+					ind_dummy.merge(term_dummy);
+					ind_free.merge(term_free);
+					}
 				}
 			++sit; // next term in sum or \equals node
 			}
@@ -385,18 +388,18 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 					                           + *(must_be_empty.begin()->second->name)
 					                           + " inside a single factor found.");
 
-				ind_dummy.insert(factor_dummy.begin(), factor_dummy.end());
+				ind_dummy.merge(factor_dummy);
 				index_map_t new_dummy;
 				determine_intersection(factor_free, free_so_far, new_dummy, true);
-				free_so_far.insert(factor_free.begin(), factor_free.end());
-				ind_dummy.insert(new_dummy.begin(), new_dummy.end());
+				free_so_far.merge(factor_free);
+				ind_dummy.merge(new_dummy);
 				}
 			else {
 				classify_add_index(sit, free_so_far, ind_dummy);
 				}
 			++sit;
 			}
-		ind_free.insert(free_so_far.begin(), free_so_far.end());
+		ind_free.merge(free_so_far);
 		}
 	//	else if(tr.is_valid(tr.parent(it))==false) {
 	//		classify_indices(it.begin(), ind_free, ind_dummy);
@@ -461,8 +464,7 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 						if(fnd!=item_free.end()) {
 							if(find_modulo_parent_rel(sit, item_dummy)!=item_dummy.end())
 								throw ConsistencyException("Triple index " + *sit->name + " inside a single factor found.");
-							item_dummy.insert(*fnd);
-							item_free.erase(fnd);
+							item_dummy.insert(item_free.extract(fnd));
 							item_dummy.insert(index_map_t::value_type(Ex(sit), Ex::iterator(sit)));
 							}
 						else {
@@ -476,12 +478,18 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 			//				}
 			++sit;
 			}
-		ind_free.insert(item_free.begin(), item_free.end());
-		ind_dummy.insert(item_dummy.begin(), item_dummy.end());
+		ind_free.merge(item_free);
+		ind_dummy.merge(item_dummy);
 		}
 
 	// std::cerr << "ind_free: "  << ind_free.size() << std::endl;
 	// std::cerr << "ind_dummy: " << ind_dummy.size() << std::endl;
+	}
+
+void IndexClassifier::check_indices(Ex::iterator it) const
+	{
+	index_map_t ind_free, ind_dummy;
+	classify_indices(it, ind_free, ind_dummy, true);
 	}
 
 Ex IndexClassifier::get_dummy(const list_property *dums,
