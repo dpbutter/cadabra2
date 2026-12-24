@@ -65,7 +65,24 @@ namespace cadabra {
 			/// the found pattern map.
 			bool match_ext(const Properties&, const Ex::iterator&, Ex_comparator& comp, bool ignore_parent_rel=false, bool ignore_properties=false) const;
 
+			/// Most patterns are a single node which is not a wildcard,
+			/// e.g. the `m` of `{m,n}::Indices`. If this is such a
+			/// pattern, and the node has the same name, whether they
+			/// match can be decided without a comparator. In that case
+			/// return true and put in `result` what `match` would
+			/// return; otherwise return false.
+			bool match_simple(const Ex::iterator&, bool ignore_parent_rel, bool& result) const;
+
+			/// The pattern; do not modify after construction.
 			Ex obj;
+
+		private:
+			enum class simple_t {
+				no,       // needs the general matcher
+				symbol,   // single node, not an index
+				index     // single node with a sub- or superscript parent_rel
+				};
+			simple_t simple_;
 		};
 
 	/// Arguments to properties get parsed into a keyval_t structure.
@@ -413,9 +430,12 @@ namespace cadabra {
 
 			/// `get_with_pattern_ext` for given candidates (those of
 			/// `it->name_only()`), so that `get_with_pattern` looks them
-			/// up only once.
+			/// up only once. If the comparator pointer is null, the
+			/// caller does not need the pattern map, so simple patterns
+			/// are matched without a comparator, and one is taken from
+			/// the pool only if another pattern needs it.
 			template<class T>
-			std::pair<const T*, const pattern *> get_with_pattern_cands(Ex::iterator, Ex_comparator&,
+			std::pair<const T*, const pattern *> get_with_pattern_cands(Ex::iterator, Ex_comparator *,
 																							const prop_candidates_t&, int& serialnum,
 																							const std::string& label,
 																							bool doserial, bool ignore_parent_rel) const;
@@ -446,6 +466,25 @@ namespace cadabra {
 			int  serial_number(const property *, const pattern *) const;
 			Ex_comparator *create_comparator() const;
 			void           destroy_comparator(Ex_comparator *) const;			
+
+			/// Holds a comparator from the pool, taken at first use and
+			/// put back on destruction.
+			class pooled_comparator {
+				public:
+					pooled_comparator(const Properties& p) : props_(p), comp_(0) {}
+					~pooled_comparator() { if(comp_) props_.destroy_comparator(comp_); }
+					pooled_comparator(const pooled_comparator&) = delete;
+					pooled_comparator& operator=(const pooled_comparator&) = delete;
+
+					Ex_comparator& get()
+						{
+						if(!comp_) comp_=props_.create_comparator();
+						return *comp_;
+						}
+				private:
+					const Properties& props_;
+					Ex_comparator    *comp_;
+				};
 		};
 
 	template<class T>
@@ -506,17 +545,7 @@ namespace cadabra {
 		if(cands.list.empty() && (!cands.inherits || std::is_same<T, LaTeXForm>::value))
 			return std::pair<const T*, const pattern *>(0, 0);
 
-		Ex_comparator *compptr = create_comparator();
-		std::pair<const T*, const pattern *> ret;
-		try {
-			ret = get_with_pattern_cands<T>(it, *compptr, cands, serialnum, label, doserial, ignore_parent_rel);
-			}
-		catch(...) {
-			destroy_comparator(compptr);
-			throw;
-			}
-		destroy_comparator(compptr);
-		return ret;
+		return get_with_pattern_cands<T>(it, 0, cands, serialnum, label, doserial, ignore_parent_rel);
 		}
 
 	template<class T>
@@ -524,11 +553,11 @@ namespace cadabra {
 																								 int& serialnum, const std::string& label,
 																								 bool doserial, bool ignore_parent_rel) const
 		{
-		return get_with_pattern_cands<T>(it, comp, candidates<T>(it->name_only()), serialnum, label, doserial, ignore_parent_rel);
+		return get_with_pattern_cands<T>(it, &comp, candidates<T>(it->name_only()), serialnum, label, doserial, ignore_parent_rel);
 		}
 
 	template<class T>
-	std::pair<const T*, const pattern *> Properties::get_with_pattern_cands(Ex::iterator it, Ex_comparator& comp,
+	std::pair<const T*, const pattern *> Properties::get_with_pattern_cands(Ex::iterator it, Ex_comparator *comp,
 																								   const prop_candidates_t& cands,
 																								   int& serialnum, const std::string& label,
 																								   bool doserial, bool ignore_parent_rel) const
@@ -548,8 +577,12 @@ namespace cadabra {
 		// First look for properties of the node itself. The candidates are
 		// the entries for this name which have a property of type T,
 		// non-wildcard patterns first; only their patterns need matching.
+		pooled_comparator pooled(*this);
 		for(const auto& cand: cands.list) {
-			if(cand.pat->match_ext(*this, it, comp, ignore_parent_rel, ignore_properties)) {
+			bool matches;
+			if(comp || !cand.pat->match_simple(it, ignore_parent_rel, matches))
+				matches=cand.pat->match_ext(*this, it, comp ? *comp : pooled.get(), ignore_parent_rel, ignore_properties);
+			if(matches) {
 				ret.second=cand.pat;
 				ret.first=static_cast<const T *>(cand.cast);
 				if(!check_label(ret.first, label))

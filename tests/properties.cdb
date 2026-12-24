@@ -176,3 +176,38 @@ def test06b():
     print("Test 06b passed")
 
 test06b()
+
+def test07():
+    __cdbkernel__=create_scope()
+    # Patterns which are a single symbol: child nodes, index position and
+    # names with a number attached all matter.
+    {m,n,p}::Indices(vector, position=fixed).
+    {A,B}::AntiCommuting.
+    C::SelfAntiCommuting.
+    x::Coordinate.
+    y#::Coordinate.
+    assert(Indices.get($m$) is None)
+    assert(Indices.get($m$, ignore_parent_rel=True) is not None)
+    assert(Indices.get($m1$, ignore_parent_rel=True) is not None)
+    assert(Indices.get($q$, ignore_parent_rel=True) is None)
+    assert(Coordinate.get($x$) is not None)
+    assert(Coordinate.get($3 x$) is not None)
+    assert(Coordinate.get($x_{m}$) is None)
+    assert(Coordinate.get($x1$) is None)
+    assert(Coordinate.get($y1$) is not None)
+    assert(Coordinate.get($y$) is None)
+    assert(SelfAntiCommuting.get($C$) is not None)
+    assert(SelfAntiCommuting.get($C_{m}$) is None)
+    # Properties for two objects at once.
+    ex:=B A;
+    sort_product(ex)
+    assert(ex==$-A B$)
+    ex:=B_{m} A;
+    sort_product(ex)
+    assert(ex==$A B_{m}$)
+    ex:=B A_{m};
+    sort_product(ex)
+    assert(ex==$A_{m} B$)
+    print("Test 07 passed")
+
+test07()

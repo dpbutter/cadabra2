@@ -32,16 +32,41 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 using namespace cadabra;
 
 pattern::pattern()
+	: simple_(simple_t::no)
 	{
 	}
 
 pattern::pattern(const Ex& o)
-	: obj(o)
+	: obj(o), simple_(simple_t::no)
 	{
+	if(obj.begin()==obj.end()) return;
+	Ex::iterator top=obj.begin();
+	// Nodes with name '1' are numbers, which are compared by value.
+	if(Ex::number_of_children(top)!=0 || top->name->empty() || *top->name=="1") return;
+	if(top->is_name_wildcard() || top->is_object_wildcard() || top->is_siblings_wildcard()
+	      || top->is_range_wildcard() || top->is_autodeclare_wildcard()) return;
+	simple_ = (top->fl.bracket==str_node::b_none && top->is_index()) ? simple_t::index : simple_t::symbol;
+	}
+
+bool pattern::match_simple(const Ex::iterator& it, bool ignore_parent_rel, bool& result) const
+	{
+	if(simple_==simple_t::no) return false;
+	Ex::iterator top=obj.begin();
+	if(it->name!=top->name) return false;
+
+	// This is what is left of Ex_comparator::equal_subtree for such a
+	// pattern: at the top level it does not use properties, multipliers or
+	// brackets, and for an index it does not look at the child nodes.
+	result = (ignore_parent_rel || it->fl.parent_rel==top->fl.parent_rel)
+	         && (simple_==simple_t::index || Ex::number_of_children(it)==0);
+	return true;
 	}
 
 bool pattern::match(const Properties& properties, const Ex::iterator& it, bool ignore_parent_rel, bool ignore_properties) const
 	{
+	bool result;
+	if(match_simple(it, ignore_parent_rel, result))
+		return result;
 	Ex_comparator comp(properties);
 	return match_ext(properties, it, comp, ignore_parent_rel, ignore_properties);
 	}
