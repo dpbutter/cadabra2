@@ -753,3 +753,31 @@ def test135():
     print("Test 135d passed")
 
 test135()
+
+# A range wildcard '#' stands for any number of children of its own
+# parent only; the rest of the pattern must still match.
+def test136():
+    __cdbkernel__=create_scope()
+    ex:= f(A_{m}, C);
+    substitute(_, $f(A_{#}, B) -> Q$)
+    tst:= f(A_{m}, C) - @(ex);
+    assert(tst==0)
+    ex:= f(g(C), h(D));
+    substitute(_, $f(g(#), B) -> Q$)
+    tst:= f(g(C), h(D)) - @(ex);
+    assert(tst==0)
+    ex:= f(A_{m n}, B);
+    substitute(_, $f(A_{#}, B) -> Q$)
+    tst:= Q - @(ex);
+    assert(tst==0)
+    ex:= f(g(C), B);
+    substitute(_, $f(g(#), B) -> Q$)
+    tst:= Q - @(ex);
+    assert(tst==0)
+    ex:= f(a, b, c) + f;
+    substitute(_, $f(#) -> Q$)
+    tst:= 2 Q - @(ex);
+    assert(tst==0)
+    print("Test 136 passed")
+
+test136()

@@ -490,9 +490,15 @@ namespace cadabra {
 					size_t num1=Ex::number_of_children(i1);
 					size_t num2=Ex::number_of_children(i2);
 
+					// A range wildcard '#' as the only child stands for any
+					// number of children of this node, and nothing else: skip
+					// the children on both sides and continue with the rest
+					// of the pattern (later siblings, and later siblings of
+					// the ancestors, still have to match).
 					if(num1==1 && i1.begin()->is_range_wildcard()) {
-						//				std::cerr << "comparing " << *i1->name << " with " << *i2->name << " " << num1 << " " << num2 << std::endl;
-						return match_t::subtree_match;
+						i1.skip_children();
+						i2.skip_children();
+						break;
 						}
 
 					// TODO: this is where we should decide what to do with
