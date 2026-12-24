@@ -47,6 +47,10 @@ On top of the merges:
    scratch build: no difference in about 5 million matches in the test suite and 3.5 million in the
    benchmark scripts. Test: `tests/properties.cdb` test07 (also passes on `master`).
 
+4. **`substitute::can_apply` clears the comparator after the name test** instead of before it, so not
+   for the many rules rejected by name. Main script 1.270 s -> 1.200 s (-5.5%, medians of 15
+   alternating runs each).
+
 The user's `prop_enhacements` (type-grouped property dictionary, Python property dictionary) is
 **not** included: once the caches are in it adds no speed (3.43 s against 3.39 s), and it changes
 which property wins when several match the same object (declaration order on `master`; by type,
@@ -77,7 +81,7 @@ these times come from a runner with less overhead, so compare them only with eac
 | Variant | main script (12 runs) | small script 2 (6) | small script 5 (6) |
 |---|---|---|---|
 | the two merges | 1.555 s | 0.475 s | 0.510 s |
-| **+ single-symbol matching (this branch)** | **1.310 s** (−16%) | 0.470 s | 0.500 s |
+| **+ single-symbol matching** | **1.310 s** (−16%) | 0.470 s | 0.500 s |
 
 (First table: the other rows are from the matrix in the investigation report, 5 interleaved rounds. The
 last main-script row is 3 runs interleaved with `master` (10.43/10.38/10.35 s against 1.57/1.56/1.56 s,
@@ -147,7 +151,8 @@ Peak RSS of the main script (median of 5): `master` 154.0 MB, `Lazy_Ex` only 154
    iterators/pointers instead, or use hash maps.
 5. **`rename_replacement_dummies` / `classify_indices`** (15% inside `substitute`): index
    classification per replacement; look for repeated work across rules and terms.
-6. **Start-up** (~0.55 s per process): import sympy and matplotlib lazily (~0.3 s).
+6. **Start-up**: importing sympy and matplotlib takes 0.27 s per process. Not a target (user's
+   decision, 2026-12-24): it is a one-time cost which only shows because the test scripts are small.
 7. **`subtree_compare`** (10.5% self): the core comparison; check for avoidable calls (e.g. maps
    of `Lazy_Ex` ordered by full subtree comparison).
 
