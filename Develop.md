@@ -37,6 +37,16 @@ Two merges, each also a self-contained branch for an upstream PR:
    with the old invalidation bug they fail, and an AddressSanitizer build reports a
    heap-use-after-free). A draft PR text exists in the investigation directory (below).
 
+On top of the merges:
+
+3. **Single-symbol pattern matching** (`pattern::match_simple`, `core/Props.hh/.cc`): a pattern which
+   is one plain name (no children, no wildcard, not a number) is matched to a node of the same name
+   by comparing the parent relation and, unless the pattern is an index, checking that the node has
+   no children. No comparator is needed. `get_with_pattern_ext` still uses the general matcher,
+   because its caller reads the replacement maps. Checked by running both matchers side by side in a
+   scratch build: no difference in about 5 million matches in the test suite and 3.5 million in the
+   benchmark scripts. Test: `tests/properties.cdb` test07 (also passes on `master`).
+
 The user's `prop_enhacements` (type-grouped property dictionary, Python property dictionary) is
 **not** included: once the caches are in it adds no speed (3.43 s against 3.39 s), and it changes
 which property wins when several match the same object (declaration order on `master`; by type,
@@ -59,13 +69,23 @@ run.
 | + Lazy_Ex comparator only | 8.01 s | −23% | 1.03 s | 1.15 s |
 | + property caches only | 3.39 s | −67% | 0.76 s | 0.81 s |
 | `prop_enhacements` only | 6.41 s | −38% | 0.95 s | 1.02 s |
-| **both (this branch)** | **1.56 s** | **−85%** | 0.71 s | 0.74 s |
+| **both (the two merges)** | **1.56 s** | **−85%** | 0.71 s | 0.74 s |
 
-(The other rows are from the matrix in the investigation report, 5 interleaved rounds. This branch's
-main-script row is 3 runs interleaved with `master` (10.43/10.38/10.35 s against 1.57/1.56/1.56 s,
+With single-symbol matching added, measured later against the two merges (alternating runs, medians;
+these times come from a runner with less overhead, so compare them only with each other):
+
+| Variant | main script (12 runs) | small script 2 (6) | small script 5 (6) |
+|---|---|---|---|
+| the two merges | 1.555 s | 0.475 s | 0.510 s |
+| **+ single-symbol matching (this branch)** | **1.310 s** (−16%) | 0.470 s | 0.500 s |
+
+(First table: the other rows are from the matrix in the investigation report, 5 interleaved rounds. The
+last main-script row is 3 runs interleaved with `master` (10.43/10.38/10.35 s against 1.57/1.56/1.56 s,
 load 3.5–4.7); its small-script numbers are from the matrix's caches + Lazy_Ex row. All 55 ctest
-tests pass on this branch. Start-up alone is about 0.55 s, so the main script's own work went from
+tests pass on this branch, also with single-symbol matching. Start-up alone is about 0.55 s, so the main script's own work went from
 ~9.8 s to ~1.0 s.)
+
+The profiles below were taken before single-symbol matching was added.
 
 ### Where the time went on `master` (samply, 9.8 s of samples)
 
@@ -93,24 +113,33 @@ On `master` the single biggest path was `Ex_comparator::can_swap` → `get<Commu
 - Top self time: `subtree_compare` 10.5%, the `can_apply` lambda 4.5%, ordered maps keyed by
   name (string compares) ~7%, `Ex_comparator::compare` 3.4%, the candidate-cache hash 2.9%.
 
-## Next task: memory use of the caches
+## Memory use of the caches (measured 2026-12-24: small, no cap needed)
 
-The user asked for this first. The caches trade memory for time; estimates (unmeasured): cast cache
-up to ~1 MB, candidate cache 0.5–2 MB (one entry per (name, property type) looked up since the last
-declaration; declarations normally all come first, so it keeps everything looked up during the
-run; it has no size cap), comparator pool tens of KB. Measure peak RSS (`/usr/bin/time -l`) of
-`master`, the caches-only branch and this branch on the benchmark, and exact per-cache sizes
-(entry counts, vector capacities, bucket counts) with temporary counters in a scratch build.
-If the candidate cache turns out large, consider a cap or not storing empty lists.
+Sizes at exit, from temporary counters in a scratch build (allocator block sizes; output identical
+to `master`):
+
+| Cache | main script | small script 2 | small script 5 |
+|---|---|---|---|
+| cast cache | 395 KB | 309 KB | 374 KB |
+| candidate cache | 97 KB | 43 KB | 73 KB |
+| comparator pool | 0.8 KB | 0.4 KB | 0.6 KB |
+
+Peak RSS of the main script (median of 5): `master` 154.0 MB, `Lazy_Ex` only 154.3 MB, caches only
+155.4 MB, this branch 155.1 MB; single runs vary by 1-2 MB. Start-up alone is about 108 MB.
+
+- The candidate cache ends the main script with 1152 entries for 93 names. It is bounded by
+  (distinct names) x (property types), so it does not grow with the length of an expression;
+  roughly 5 KB per name at worst. 88% of the entries are empty lists, but dropping those would save
+  only 65 KB and lose the immediate "no such property" answer.
+- The cast cache has 17942 entries over 611 property objects (at most 61 each), so it is bounded by
+  about 1 KB per declared property.
 
 ## Candidates for further squeezing (not done; estimates)
 
-1. **Single-node pattern fast path in property lookups.** `get<Indices>` is still ~18% of the
-   profile, now from `pattern::match_ext`, not casts. Most `Indices` patterns are one bare name;
-   the candidate cache could flag such entries and skip the general matcher. ~20 lines; est.
-   0.15–0.3 s.
+1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
+   script.
 2. **Comparator reset cost.** `destroy_comparator` → `reset()` clears five containers on every
-   lookup (~4%). Clear only what was used, or keep allocated nodes.
+   lookup (~4% before single-symbol matching, probably less now). Clear only what was used, or keep allocated nodes.
 3. **Allocation churn** (`malloc`/`free` 12.5%): small allocations in matching (comparator maps,
    temporary `Ex`). A pmr arena per algorithm call, or reusing containers, could help.
 4. **String-keyed ordered maps** (~7%): maps ordered by name compare the strings
