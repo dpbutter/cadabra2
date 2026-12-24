@@ -117,7 +117,6 @@ bool substitute::can_apply(iterator st)
 	// std::cerr << "attempting to match at " << st << std::endl;
 
 	Ex::iterator found = cadabra::find_in_list(args, args.begin(), [&](Ex::iterator arrow) {
-		comparator.clear();
 		iterator lhs=tr.begin(arrow);
 		if(*lhs->name=="\\conditional") {
 			lhs=tr.begin(lhs);
@@ -130,6 +129,9 @@ bool substitute::can_apply(iterator st)
 		if(lhs->name!=st->name && !lhs->is_object_wildcard() && !lhs->is_name_wildcard() && lhs->name->size()>0)
 			return args.end();
 
+		// Only clear once we know that we need the comparator; most rules
+		// are rejected by the test above.
+		comparator.clear();
 		Ex_comparator::match_t ret;
 		comparator.lhs_contains_dummies=lhs_contains_dummies[arrow];
 		// std::cerr << "lhs_contains_dummies " << comparator.lhs_contains_dummies << std::endl;
