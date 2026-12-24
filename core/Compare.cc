@@ -756,7 +756,16 @@ namespace cadabra {
 						<< " because that's what " << one
 						<< " was set to previously; result " << cmp << std::endl;  );
 					
-				if(cmp==0)      return report(match_t::subtree_match);
+				// If we only compared the node without its children (the name of
+				// a wildcard bound earlier, e.g. the second A? in f(A?(B), A?(C))),
+				// the children of the pattern still have to be matched, so let
+				// the caller descend into them. Not for an index: an index with
+				// children (e.g. \dot{a}) is matched as a whole, as in the
+				// first-binding branch below, which does not descend either.
+				if(cmp==0) {
+					if(tested_full || is_index) return report(match_t::subtree_match);
+					else                        return report(match_t::node_match);
+					}
 				else if(cmp>0)  return report(match_t::no_match_less);
 				else            return report(match_t::no_match_greater);
 				}

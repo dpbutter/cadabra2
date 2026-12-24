@@ -781,3 +781,44 @@ def test136():
     print("Test 136 passed")
 
 test136()
+
+# A repeated name wildcard binds the same name, but the children
+# written after it are part of the pattern and must match too.
+def test137():
+    __cdbkernel__=create_scope()
+    ex:= f(g(B), g(D));
+    substitute(_, $f(A?(B), A?(C)) -> Q$)
+    tst:= f(g(B), g(D)) - @(ex);
+    assert(tst==0)
+    ex:= f(g(B), g(D, E, F));
+    substitute(_, $f(A?(B), A?(C)) -> Q$)
+    tst:= f(g(B), g(D, E, F)) - @(ex);
+    assert(tst==0)
+    ex:= f(g(B), h(C));
+    substitute(_, $f(A?(B), A?(C)) -> Q$)
+    tst:= f(g(B), h(C)) - @(ex);
+    assert(tst==0)
+    ex:= f(g(B), g(C));
+    substitute(_, $f(A?(B), A?(C)) -> Q(A?)$)
+    tst:= Q(g) - @(ex);
+    assert(tst==0)
+    ex:= f(A_{n}, n(D));
+    substitute(_, $f(A_{m?}, m?(B)) -> Q$)
+    tst:= f(A_{n}, n(D)) - @(ex);
+    assert(tst==0)
+    ex:= f(A_{n}, n(B));
+    substitute(_, $f(A_{m?}, m?(B)) -> Q(m?)$)
+    tst:= Q(n) - @(ex);
+    assert(tst==0)
+    # The indices on the second occurrence get bound too.
+    ex:= f(T_{a}, T_{b});
+    substitute(_, $f(A?_{m}, A?_{n}) -> Q_{m n}$)
+    tst:= Q_{a b} - @(ex);
+    assert(tst==0)
+    ex:= D_{p} E_{q} E_{p};
+    substitute(_, $A?_{m} A?_{n} -> C_{m n}$)
+    tst:= D_{p} C_{q p} - @(ex);
+    assert(tst==0)
+    print("Test 137 passed")
+
+test137()
