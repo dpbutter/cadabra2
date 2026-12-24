@@ -35,8 +35,12 @@ def test03():
     ex:=A_{n m};
     canonicalise(ex)
     assert(ex==$-A_{m n}$)
+    # Check the content of the property found, not just its presence: a
+    # lookup returning the deleted old object would show the old shape.
     p = TableauSymmetry.get($A_{p q}$)
     assert(p is not None)
+    assert(p.size()==1)
+    assert(str(p.get_tab(0))=="( (0) (1) )")
     # Same for a property without arguments, declared again on the
     # same pattern (the old property object gets deleted).
     B_{m n}::AntiSymmetric.
@@ -47,6 +51,20 @@ def test03():
     ex:=B_{q p};
     canonicalise(ex)
     assert(ex==$-B_{p q}$)
+    # A labelled property with a new value under the same label replaces
+    # the old one (which gets deleted); keep_weight looks it up first.
+    x::Weight(label=field, value=2).
+    ex:=x x + x;
+    keep_weight(ex, $field=4$)
+    assert(ex==$x x$)
+    assert(Weight.get($x$, label="field").value("field")==2)
+    x::Weight(label=field, value=3).
+    ex:=x x + x;
+    keep_weight(ex, $field=3$)
+    assert(ex==$x$)
+    w = Weight.get($x$, label="field")
+    assert(w.label=="field")
+    assert(w.value("field")==3)
     print("Test 03 passed")
 
 test03()
@@ -67,6 +85,19 @@ def test04():
     assert(Accent.get($\mybar{A}$) is not None)
     assert(Accent.get($\mybar{B}$) is not None)
     assert(Accent.get($\mybar{C}$) is None)
+    # The same with a property that stores content, on patterns whose
+    # match needs the Accent lookups above. The old LaTeXForm objects are
+    # deleted on redeclaration; the lookups must return the new ones.
+    \mybar{A}::LaTeXForm("\bar{A}").
+    \mybar{B}::LaTeXForm("\bar{B}").
+    assert(LaTeXForm.get($\mybar{A}$).latex_form()=='"\\bar{A}"')
+    assert(LaTeXForm.get($\mybar{B}$).latex_form()=='"\\bar{B}"')
+    \mybar{A}::LaTeXForm("\overline{A}").
+    assert(LaTeXForm.get($\mybar{A}$).latex_form()=='"\\overline{A}"')
+    assert(LaTeXForm.get($\mybar{B}$).latex_form()=='"\\bar{B}"')
+    \mybar{B}::LaTeXForm("\overline{B}").
+    assert(LaTeXForm.get($\mybar{B}$).latex_form()=='"\\overline{B}"')
+    assert(LaTeXForm.get($\mybar{A}$).latex_form()=='"\\overline{A}"')
     print("Test 04 passed")
 
 test04()
@@ -108,8 +139,40 @@ def test06():
     ex:=B A + C B + C A + D C + D A;
     sort_product(ex)
     assert(ex==$-A B - B C + A C - C D + A D$)
+    # A is not self-anticommuting, so A A stays.
     ex:=A A;
     sort_product(ex)
+    assert(ex==$A A$)
     print("Test 06 passed")
 
 test06()
+
+def test06b():
+    __cdbkernel__=create_scope()
+    # A list property with an id_match on an existing one (same index set
+    # name, other settings) replaces it, after lookups have been done on
+    # the old one by canonicalise.
+    {a,b,c}::Indices(vector, position=free).
+    A_{a b}::AntiSymmetric.
+    ex:=A_{b a} + A^{b}_{a} B_{c}^{c};
+    canonicalise(ex)
+    assert(ex==$-A_{a b} - A_{a}^{b} B^{c}_{c}$)
+    assert(Indices.get($a$, ignore_parent_rel=True).set_name=="vector")
+    {a,b,c,d}::Indices(vector, position=independent).
+    # Old and new objects get the new property.
+    for obj in [$a$, $d$]:
+        i = Indices.get(obj, ignore_parent_rel=True)
+        assert(i is not None)
+        assert(i.set_name=="vector")
+        assert("position=independent" in str(i))
+    # With independent positions, canonicalise no longer moves indices
+    # up or down, neither for the old objects nor for the new one.
+    ex:=A^{b}_{a} B_{c}^{c};
+    canonicalise(ex)
+    assert(ex==$A^{b}_{a} B_{c}^{c}$)
+    ex:=A_{d c} B_{a}^{a};
+    canonicalise(ex)
+    assert(ex==$-A_{c d} B_{a}^{a}$)
+    print("Test 06b passed")
+
+test06b()
