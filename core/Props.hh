@@ -411,6 +411,15 @@ namespace cadabra {
 			/// references to other entries, so lookups can nest).
 			template<class T> const prop_candidates_t& candidates(nset_t::iterator name) const;
 
+			/// `get_with_pattern_ext` for given candidates (those of
+			/// `it->name_only()`), so that `get_with_pattern` looks them
+			/// up only once.
+			template<class T>
+			std::pair<const T*, const pattern *> get_with_pattern_cands(Ex::iterator, Ex_comparator&,
+																							const prop_candidates_t&, int& serialnum,
+																							const std::string& label,
+																							bool doserial, bool ignore_parent_rel) const;
+
 			mutable candidate_cache_t cand_cache_;
 			mutable uint64_t          cand_cache_version_;
 			uint64_t                  version_;
@@ -500,7 +509,7 @@ namespace cadabra {
 		Ex_comparator *compptr = create_comparator();
 		std::pair<const T*, const pattern *> ret;
 		try {
-			ret = get_with_pattern_ext<T>(it, *compptr, serialnum, label, doserial, ignore_parent_rel);
+			ret = get_with_pattern_cands<T>(it, *compptr, cands, serialnum, label, doserial, ignore_parent_rel);
 			}
 		catch(...) {
 			destroy_comparator(compptr);
@@ -514,6 +523,15 @@ namespace cadabra {
 	std::pair<const T*, const pattern *> Properties::get_with_pattern_ext(Ex::iterator it, Ex_comparator& comp,
 																								 int& serialnum, const std::string& label,
 																								 bool doserial, bool ignore_parent_rel) const
+		{
+		return get_with_pattern_cands<T>(it, comp, candidates<T>(it->name_only()), serialnum, label, doserial, ignore_parent_rel);
+		}
+
+	template<class T>
+	std::pair<const T*, const pattern *> Properties::get_with_pattern_cands(Ex::iterator it, Ex_comparator& comp,
+																								   const prop_candidates_t& cands,
+																								   int& serialnum, const std::string& label,
+																								   bool doserial, bool ignore_parent_rel) const
 		{
 		std::pair<const T*, const pattern *> ret;
 		ret.first=0;
@@ -530,7 +548,6 @@ namespace cadabra {
 		// First look for properties of the node itself. The candidates are
 		// the entries for this name which have a property of type T,
 		// non-wildcard patterns first; only their patterns need matching.
-		const prop_candidates_t& cands=candidates<T>(it->name_only());
 		for(const auto& cand: cands.list) {
 			if(cand.pat->match_ext(*this, it, comp, ignore_parent_rel, ignore_properties)) {
 				ret.second=cand.pat;
