@@ -104,6 +104,33 @@ load 3.5–4.7); its small-script numbers are from the matrix's caches + Lazy_Ex
 tests pass on this branch, also with single-symbol matching. Start-up alone is about 0.55 s, so the main script's own work went from
 ~9.8 s to ~1.0 s.)
 
+### Heavier benchmarks (use these from now on)
+
+The main script now runs in about 1.1 s, a third of it start-up, so heavier scripts were added
+(2026-12-24, also private; ask the user). `big2`, `big3`, `big4` apply two or three generators to one or
+two fields, with the same steps as the main script. `action2` and `action3a` are the first stages of a
+real calculation (4 rules of about 400 terms; the same plus one rule of about 2000 terms). Output
+is identical to `master` for every variant. Medians of 2 runs (first three rows) or 5 runs, four
+at a time:
+
+| Variant | `big2` | `big3` | `big4` |
+|---|---|---|---|
+| `master` | 91.1 s | 89.4 s | 15.4 s |
+| Lazy_Ex comparator only | 67.0 s | 66.0 s | 12.1 s |
+| property caches only | 26.6 s | 26.7 s | 4.71 s |
+| the two merges | 9.36 s | 9.87 s | 2.04 s |
+| + single-symbol matching | 7.24 s | 7.87 s | 1.71 s |
+| + clearing the comparator later | 6.82 s | 7.35 s | 1.61 s |
+| **+ cheaper index classification** | **6.05 s** | **6.47 s** | **1.46 s** |
+
+| Script | `master` (1 run) | with all of the above |
+|---|---|---|
+| `action2` | 38.9 s | 3.5 s |
+| `action3a` | 170 s | 15.8 s |
+
+For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
+`action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
+
 The profiles below were taken before single-symbol matching was added.
 
 ### Where the time went on `master` (samply, 9.8 s of samples)
