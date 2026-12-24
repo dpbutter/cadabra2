@@ -272,6 +272,12 @@ namespace cadabra {
 
 			void    clear();
 
+			/// Reset the object to the state of a freshly constructed one:
+			/// clear() plus all flags back to their defaults. Used when a
+			/// comparator is reused for an unrelated comparison.
+
+			void    reset();
+
 			/// Determine whether Coordinates in the pattern (first argument
 			/// to functions below) can match against Indices in the object
 			/// (second argument). That is to say, whether the pattern

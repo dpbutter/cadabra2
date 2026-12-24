@@ -153,6 +153,27 @@ bool Properties::has(const property *pb, Ex::iterator it)
 	return false;
 	}
 
+Properties::Properties()
+	: cand_cache_version_(0), version_(0)
+	{
+	}
+
+Properties::~Properties()
+	{
+	for(auto c: comparator_pool_)
+		delete c;
+	}
+
+uint64_t Properties::version() const
+	{
+	return version_;
+	}
+
+void Properties::dictionary_changed()
+	{
+	++version_;
+	}
+
 void Properties::clear()
 	{
 	// Clear and free the property lists. Since pointers to properties can
@@ -170,6 +191,7 @@ void Properties::clear()
 		}
 	props.clear();
 	pats.clear();
+	dictionary_changed();
 	}
 
 Properties::registered_property_map_t::~registered_property_map_t()
@@ -430,6 +452,10 @@ void Properties::insert_prop(const Ex& et, const property *pr)
 	pats.insert(pattern_map_t::value_type(pr, pat));
 	// std::cerr << "inserting for " << *(pat->obj.begin()->name) << std::endl;
 	props.insert(property_map_t::value_type(pat->obj.begin()->name_only(), pat_prop_pair_t(pat,pr)));
+
+	// Only now that the dictionary is final can the caches be invalidated: the
+	// pattern matches above may have filled them with the old entries.
+	dictionary_changed();
 	}
 
 void Properties::insert_list_prop(const std::vector<Ex>& its, const list_property *pr)
@@ -524,6 +550,8 @@ void Properties::insert_list_prop(const std::vector<Ex>& its, const list_propert
 		pats.insert(pattern_map_t::value_type(pr, pat));
 		props.insert(property_map_t::value_type(pat->obj.begin()->name_only(), pat_prop_pair_t(pat,pr)));
 		}
+
+	dictionary_changed();
 	}
 
 
@@ -652,10 +680,22 @@ bool Properties::check_label(const labelled_property* p, const std::string& labe
 	
 Ex_comparator *Properties::create_comparator() const
 	{
+	if(!comparator_pool_.empty()) {
+		Ex_comparator *c=comparator_pool_.back();
+		comparator_pool_.pop_back();
+		return c;
+		}
 	return new Ex_comparator(*this);
 	}
 
 void Properties::destroy_comparator(Ex_comparator *c) const
 	{
-	delete c;
+	// Lookups nest (pattern matching does lookups of its own), so a
+	// small pool suffices. Reset the comparator to the state of a freshly
+	// constructed one before putting it back.
+	if(comparator_pool_.size()<64) {
+		c->reset();
+		comparator_pool_.push_back(c);
+		}
+	else delete c;
 	}
