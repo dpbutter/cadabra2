@@ -593,7 +593,6 @@ namespace cadabra {
 	const T* Properties::get(Ex::iterator it1, Ex::iterator it2, int& serialnum1, int& serialnum2, bool ignore_parent_rel) const
 		{
 		const T* ret1=0;
-		const T* ret2=0;
 		bool found=false;
 
 		bool inherits1=false, inherits2=false;
@@ -602,28 +601,30 @@ namespace cadabra {
 
 		property_map_t::const_iterator walk1=pit1.first;
 		while(walk1!=pit1.second) {
-			if((*walk1).second.first->match(*this, it1, ignore_parent_rel)) { // match for object 1 found
-				ret1=property_cast<T>((*walk1).second.second);
+			// Only entries with a property of type T, or an inheriting one, can
+			// affect the result, so check that before the (expensive) pattern match.
+			const property *prop1=(*walk1).second.second;
+			ret1=property_cast<T>(prop1);
+			bool inherit1=(property_cast<PropertyInherit>(prop1)!=0);
+			if((ret1 || inherit1) && (*walk1).second.first->match(*this, it1, ignore_parent_rel)) { // match for object 1 found
 				if(ret1) { // property of the right type found for object 1
 					property_map_t::const_iterator walk2=pit2.first;
 					while(walk2!=pit2.second) {
-						if((*walk2).second.first->match(*this, it2, ignore_parent_rel)) { // match for object 2 found
-							ret2=property_cast<T>((*walk2).second.second);
-							if(ret2) { // property of the right type found for object 2
-								if(ret1==ret2 && walk1!=walk2) { // accept if properties are the same and patterns are not
-									serialnum1=serial_number( (*walk1).second.second, (*walk1).second.first );
-									serialnum2=serial_number( (*walk2).second.second, (*walk2).second.first );
-									found=true;
-									goto done;
-									}
-								}
+						// Accept if properties are the same and patterns are not. Compare
+						// the properties before matching the pattern for object 2.
+						if((*walk2).second.second==prop1 && walk1!=walk2 &&
+						      (*walk2).second.first->match(*this, it2, ignore_parent_rel)) { // match for object 2 found
+							serialnum1=serial_number( (*walk1).second.second, (*walk1).second.first );
+							serialnum2=serial_number( (*walk2).second.second, (*walk2).second.first );
+							found=true;
+							goto done;
 							}
 						if(property_cast<PropertyInherit>((*walk2).second.second))
 							inherits2=true;
 						++walk2;
 						}
 					}
-				if(property_cast<PropertyInherit>((*walk1).second.second))
+				if(inherit1)
 					inherits1=true;
 				}
 			++walk1;
