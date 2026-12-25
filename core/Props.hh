@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <list>
@@ -442,6 +443,23 @@ namespace cadabra {
 																							bool doserial, bool ignore_parent_rel) const;
 
 			mutable candidate_cache_t cand_cache_;
+
+			/// Direct-mapped cache in front of `cand_cache_`: a key can only be in one slot, and
+			/// on a miss, that slot is overwritten. Points into `cand_cache_` (which does not move
+			/// its elements), so it has to be cleared together with it.
+			struct candidate_slot_t {
+				const void              *name=0, *type=0;
+				const prop_candidates_t *candidates=0;
+				};
+			static constexpr size_t cand_slots_size_=1024; // a power of 2
+			static size_t candidate_slot(const void *name, const void *type)
+				{
+				// Multiply to spread the bits of both addresses (Fibonacci hashing). The lowest
+				// bits of the product are not well mixed, so use some from the upper half.
+				uint64_t h=(reinterpret_cast<uintptr_t>(name)^(reinterpret_cast<uintptr_t>(type)<<20))*0x9E3779B97F4A7C15ull;
+				return (h>>32) & (cand_slots_size_-1);
+				}
+			mutable std::array<candidate_slot_t, cand_slots_size_> cand_slots_;
 			mutable uint64_t          cand_cache_version_;
 			uint64_t                  version_;
 
@@ -493,12 +511,19 @@ namespace cadabra {
 		{
 		if(cand_cache_version_!=version_) {
 			cand_cache_.clear();
+			cand_slots_.fill(candidate_slot_t());
 			cand_cache_version_=version_;
 			}
 		auto key=std::make_pair(static_cast<const void *>(&*name), static_cast<const void *>(&typeid(T)));
+		candidate_slot_t& slot=cand_slots_[candidate_slot(key.first, key.second)];
+		if(slot.name==key.first && slot.type==key.second)
+			return *slot.candidates;
+
 		auto fnd=cand_cache_.find(key);
-		if(fnd!=cand_cache_.end())
+		if(fnd!=cand_cache_.end()) {
+			slot={key.first, key.second, &fnd->second};
 			return fnd->second;
+			}
 
 		prop_candidates_t cands;
 		std::pair<property_map_t::const_iterator, property_map_t::const_iterator> pit=props.equal_range(name);
@@ -519,7 +544,9 @@ namespace cadabra {
 					cands.inherits=true;
 				}
 			}
-		return cand_cache_.emplace(key, std::move(cands)).first->second;
+		const prop_candidates_t& ret=cand_cache_.emplace(key, std::move(cands)).first->second;
+		slot={key.first, key.second, &ret};
+		return ret;
 		}
 
 	template<class T>
