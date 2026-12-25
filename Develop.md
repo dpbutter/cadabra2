@@ -66,8 +66,9 @@ On top of the merges:
    errors. For example, `distribute` on the product `a*b` of two Python expressions then no longer
    reports an index which occurs three times.
 
-6. **`repeat=True` finishes one term before going to the next** (`Algorithm::apply_until_stable`), only for
-   `substitute`. Main script 1.20 s -> 1.10 s, `action3a` 16.7 s -> 13.7 s. See "Repeated tests of the
+6. **`repeat=True` finishes the children of a node before the node itself** (`Algorithm::apply_until_stable`),
+   only for `substitute`. First done for the terms of a sum only: main script 1.20 s -> 1.10 s, `action3a`
+   16.7 s -> 13.7 s; now for every type of node. **Changes results in some cases**, see "Repeated tests of the
    same terms" below. Tests: `tests/substitute.cdb` test135.
 
 7. **Quick check of the indices** (`IndexClassifier::surely_consistent`), used by `check_indices` before
@@ -220,9 +221,12 @@ tested without a match in the same call):
 | `action2` | 33900 | 41% | 28% |
 | main script | 4000 | 35% | 27% |
 
-`Algorithm::apply_until_stable` now applies the rules to one term until it is stable, then goes to the
-next, and to the sum itself last. Only for algorithms which declare `terms_are_independent()`, at the moment
-only `substitute`. Medians, 3 runs at a time (`action3a`: 1 run), output identical to `master`:
+`Algorithm::apply_until_stable` now finishes the children of a node one by one, then acts on the node itself, and
+starts again with the result if that changed it. Only for algorithms which declare `finish_children_first()`, at
+the moment only `substitute`.
+
+The first version (7bdeb689) did this only for the terms of a sum, with the old passes inside each term.
+Medians for that version, 3 runs at a time (`action3a`: 1 run), output identical to `master`:
 
 | Script | before | after |
 |---|---|---|
@@ -234,19 +238,30 @@ only `substitute`. Medians, 3 runs at a time (`action3a`: 1 run), output identic
 
 With one term which needs 40 rewrites in a sum of 4000, `substitute` goes from 0.61 s to 0.016 s.
 
-- **Changes behaviour** for rules with a sum on the left which match a halfway stage: `A + B` with
-  `{A -> C, C -> D, C+B -> X, D+B -> Y}` gives `Y`, and `X` on `master`. Tests: test135 (only this case
-  fails on `master`). Also, rules which never finish on a term by itself (`A -> C, C -> A`) are no longer
-  stopped by a rule for the sum which happens to match in between. Accepted by the user.
+The general version does not depend on the type of the node. This was the user's choice because of that, not
+because of speed: it takes 1-3% longer than the first version in `action2`, `big2`, `big3` and `action3a`, and the
+same in the main script. Output of these scripts is still identical to `master`.
+
+- **Changes behaviour** if a rule matches a halfway stage of something below it. `A D` with
+  `{A -> B, B -> C, B D -> E}` gives `C D`, and `E` on `master`: `A` is finished before the product gets its turn.
+  The same for `f{A}` with a rule for `f{B}`, and for sums (`A + B` with `{A -> C, C -> D, C+B -> X, D+B -> Y}`
+  gives `Y`, and `X` on `master`). Use separate calls of `substitute` if the order matters.
+- Random expressions against `master` (2000, leaving out those which crash `master`): different in 11 of 986 cases
+  with rules for single names, and in 24 of 906 cases with one product rule added. Those looked at were due to the
+  order, to `0**0` (depends on whether the base or the exponent vanishes first), or the same value with
+  the numerical factors written differently.
+- Rules which never finish on a node by itself (`A -> C, C -> A`) are not stopped by a rule for the parent which
+  happens to match in between.
 - Alternative which was tried: keep the passes, but remember the addresses of the finished terms and skip those.
   Equally fast, and always the same result as `master`. Not chosen because of the bookkeeping (stored
-  node addresses have to stay valid), and because finishing term by term fits better with a later per-term
+  node addresses have to stay valid), and because finishing one part after the other fits better with a later per-term
   "Simplify" or with parallel processing.
-- Only helps if the top node is a sum, not for the sides of an equation or the elements of a list.
 - Other algorithms (`distribute`, `canonicalise`, ...) spend hardly any time on terms they had already
   finished with, so a combined "Simplify" would gain little from avoiding repeated tests.
 - This needed a fix in `apply_deep`: when the node it was asked to act on got replaced by zero, the zero
   was propagated beyond that node.
+- Not fixed here: `propagate_zeroes` erases the top node if that is a power of which the exponent vanishes, so
+  `substitute($B**A$, $A -> 0$)` crashes without `repeat=True`, as on `master`. To be fixed upstream.
 
 ## Quick check of the indices
 
