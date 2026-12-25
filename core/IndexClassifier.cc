@@ -488,8 +488,144 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 
 void IndexClassifier::check_indices(Ex::iterator it) const
 	{
+	name_list_t names_free;
+	if(surely_consistent(it, names_free, 0)) return;
+
 	index_map_t ind_free, ind_dummy;
 	classify_indices(it, ind_free, ind_dummy, true);
+	}
+
+const IndexClassifier::name_list_t::entry_t *IndexClassifier::name_list_t::find(const entry_t& e) const
+	{
+	for(unsigned int i=0; i<size; ++i)
+		if(entries[i].name==e.name && entries[i].child==e.child)
+			return &entries[i];
+	return 0;
+	}
+
+bool IndexClassifier::name_list_t::add(const entry_t& e)
+	{
+	if(size==max_size) return false;
+	entries[size++]=e;
+	return true;
+	}
+
+void IndexClassifier::name_list_t::remove(const entry_t *e)
+	{
+	entries[e-entries]=entries[--size];
+	}
+
+bool IndexClassifier::quick_add_index(Ex::iterator it, name_list_t& ind_free, name_list_t& ind_dummy) const
+	{
+	static const auto one=rat_set.insert(1).first;
+
+	if(it->fl.bracket!=str_node::b_none) return true; // not an index for `classify_indices` either
+	if(it->is_integer()) return true;                 // always ok
+
+	// Anything unusual is for the full check.
+	auto is_simple = [](Ex::iterator nd) {
+		const std::string& nm=*nd->name;
+		return nd->multiplier==one && nm.size()>0 && nm.back()!='?' && nm[0]!='#';
+		};
+	if(!is_simple(it)) return false;
+
+	name_list_t::entry_t entry{&(*it->name), 0, it->fl.parent_rel};
+	Ex::sibling_iterator ch=it.begin();
+	if(ch!=it.end()) {
+		if(!is_simple(ch) || ch->fl.parent_rel!=str_node::p_none || ch.begin()!=ch.end()) return false;
+		entry.child=&(*ch->name);
+		++ch;
+		if(ch!=it.end()) return false;
+		}
+
+	if(ind_dummy.find(entry)) return false;
+	if(auto other=ind_free.find(entry)) {
+		if(other->parent_rel==entry.parent_rel) return false; // not allowed for fixed indices
+		ind_free.remove(other);
+		return ind_dummy.add(entry);
+		}
+	return ind_free.add(entry);
+	}
+
+bool IndexClassifier::surely_consistent(Ex::iterator it, name_list_t& ind_free, name_list_t *ind_dummy) const
+	{
+	// This follows the logic of `classify_indices`; if the latter gets stricter, this one
+	// has to follow (or return false for the cases concerned). Both lists are empty on entry.
+
+	if(*it->name=="\\sum" || *it->name=="\\equals") {
+		bool is_first_term=true;
+		for(Ex::sibling_iterator sit=it.begin(); sit!=it.end(); ++sit) {
+			if(*sit->multiplier==0) continue;
+			name_list_t term_free, term_dummy;
+			if(!surely_consistent(sit, term_free, &term_dummy)) return false;
+			if(is_first_term) {
+				ind_free=term_free;
+				is_first_term=false;
+				}
+			else {
+				if(term_free.size!=ind_free.size) return false;
+				for(unsigned int i=0; i<term_free.size; ++i) {
+					auto other=ind_free.find(term_free.entries[i]);
+					if(!other || other->parent_rel!=term_free.entries[i].parent_rel) return false;
+					}
+				}
+			if(ind_dummy)
+				for(unsigned int i=0; i<term_dummy.size; ++i)
+					if(!ind_dummy->find(term_dummy.entries[i]))
+						if(!ind_dummy->add(term_dummy.entries[i])) return false;
+			}
+		return true;
+		}
+
+	name_list_t local_dummy;
+	if(!ind_dummy) ind_dummy=&local_dummy;
+
+	bool only_indices=true;
+	for(Ex::sibling_iterator sit=it.begin(); sit!=it.end(); ++sit)
+		if(!sit->is_index()) {
+			only_indices=false;
+			break;
+			}
+
+	// If all children are indices, it does not matter whether the node inherits indices.
+	bool inherits = !only_indices && kernel.properties.get<IndexInherit>(it)!=0;
+
+	if(!inherits) {
+		if(*it->name=="\\pow") {
+			for(Ex::sibling_iterator sit=it.begin(); sit!=it.end(); ++sit) {
+				name_list_t arg_free, arg_dummy;
+				if(!surely_consistent(sit, arg_free, &arg_dummy) || arg_free.size>0) return false;
+				}
+			return true;
+			}
+		if(*it->name=="\\tie" || (it->name->size()>0 && (*it->name)[0]=='@')) return false;
+		}
+
+	for(Ex::sibling_iterator sit=it.begin(); sit!=it.end(); ++sit) {
+		if(sit->is_index()) {
+			if(!quick_add_index(sit, ind_free, *ind_dummy)) return false;
+			}
+		else if(inherits) {
+			name_list_t factor_free, factor_dummy;
+			if(!surely_consistent(sit, factor_free, &factor_dummy)) return false;
+			for(unsigned int i=0; i<factor_dummy.size; ++i) {
+				const auto& entry=factor_dummy.entries[i];
+				if(ind_free.find(entry) || ind_dummy->find(entry)) return false;
+				}
+			for(unsigned int i=0; i<factor_free.size; ++i) {
+				const auto& entry=factor_free.entries[i];
+				if(ind_dummy->find(entry)) return false;
+				if(auto other=ind_free.find(entry)) {
+					ind_free.remove(other);
+					if(!ind_dummy->add(entry)) return false;
+					}
+				else if(!ind_free.add(entry)) return false;
+				}
+			for(unsigned int i=0; i<factor_dummy.size; ++i)
+				if(!ind_dummy->add(factor_dummy.entries[i])) return false;
+			}
+		}
+	return true;
 	}
 
 Ex IndexClassifier::get_dummy(const list_property *dums,

@@ -170,3 +170,48 @@ def test09():
    print("Test 09d passed")
 
 test09()
+
+# Most expressions are found to be consistent by a quick check using only the
+# names of the indices; make sure that it does not accept anything it should not,
+# and that unusual but correct expressions are still accepted.
+def test10():
+   __cdbkernel__=create_scope()
+   {m,n,p}::Indices(vector, position=fixed).
+   {a,b,c}::Indices(internal, position=free).
+   {\alpha,\beta,\dot{\alpha},\dot{\beta}}::Indices(spinor, position=independent).
+   t::Coordinate.
+   \partial{#}::PartialDerivative.
+   {A,B,C}::Depends(\partial{#}).
+   good=""
+   triple="Triple index"
+   double="Double index pair"
+   free="Free indices in different terms"
+   cases=[
+      (r"A_{a} B_{a} C_{a}", triple), (r"A_{a a} B_{a}", triple), (r"A_{a} B_{a} C_{a} D_{a}", triple),
+      (r"B_{a} (A_{a c} + C_{a c}) D_{a}", triple), (r"(A_{a} B_{a} + D) C_{a}", triple),
+      (r"A_{\dot{\alpha}} B^{\dot{\alpha}} C_{\dot{\alpha}}", triple), (r"\partial_{a}^{a}_{a}{A}", triple),
+      (r"A_{a a} B_{a a}", double), (r"(A_{a} B_{a} + C) (A_{a} B_{a} + D)", double),
+      (r"A_{a} + B_{a} + C_{b}", free), (r"A_{m} + B^{m}", free), (r"A_{a} + B", free),
+      (r"A_{\alpha} + B_{\dot{\alpha}}", free), (r"D (A_{a} + B_{c})", free), (r"\partial_{a}{A} + B_{a c}", free),
+      (r"\partial_{m m}{A}", "Fixed index pair"), (r"(A_{a})**2", "Power with free indices"),
+      (r"\partial_{a a}{A}", good), (r"A_{a} + B^{a}", good), (r"A_{a} B_{a} + C_{c} D_{c} + E", good),
+      (r"A_{t} B_{t} C_{t} + D", good), (r"A_{t} + B", good), (r"A_{1} B_{1} C_{1} + D_{2}", good),
+      (r"(A_{a} B_{a})**2 A_{c} B_{c}", good), (r"\partial_{m}{A^{m} B} C_{a} + D_{a}", good),
+      (r"A_{\alpha \dot{\alpha}} B^{\dot{\alpha}} + C_{\alpha}", good), (r"A_{a?} B_{a?} C_{a? c?}", good),
+      (r"A_{a} + 0 B_{c}", good)]
+   # Not in a function, as that would not see the properties declared above.
+   for s, expected in cases:
+      error=""
+      try:
+         Ex(s)
+      except RuntimeError as e:
+         error=str(e)
+      assert error.startswith(expected) and (error=="")==(expected==""), s+": "+error
+   print("Test 10a passed")
+   # An index pair which also occurs outside of the sum gets another name.
+   ex:= F_{a} (A_{a} B_{a} + A_{a} B_{a}).
+   collect_terms(ex)
+   assert ex==$2 F_{a} A_{b} B_{b}$, ex
+   print("Test 10b passed")
+
+test10()

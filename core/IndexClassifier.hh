@@ -88,6 +88,32 @@ namespace cadabra {
 			/// If 'check_only' is true and the node is a sum or equality, the maps are not filled.
 			void     classify_indices(Ex::iterator, index_map_t& ind_free, index_map_t& ind_dummy, bool check_only) const;
 
+			/// Short list of indices, identified by their name only (and the name of their
+			/// child node, for things like \dot{a}). No memory allocation, no tree copies.
+			struct name_list_t {
+				struct entry_t {
+					const std::string      *name, *child;
+					str_node::parent_rel_t  parent_rel;
+					};
+				static constexpr unsigned int max_size=24;
+
+				const entry_t *find(const entry_t&) const;
+				bool           add(const entry_t&); // false if full
+				void           remove(const entry_t *);
+
+				unsigned int size=0;
+				entry_t      entries[max_size];
+				};
+
+			/// Quick version of `check_indices`, which returns true only if the indices are
+			/// certainly consistent. If it returns false, that does not mean there is an
+			/// error, only that the full check has to decide (because of e.g. wildcards, or
+			/// coordinates which occur more than twice).
+			/// Has to be kept in step with `classify_indices`.
+			/// If 'ind_dummy' is zero the dummy indices of a sum or equality are not returned.
+			bool     surely_consistent(Ex::iterator, name_list_t& ind_free, name_list_t *ind_dummy) const;
+			bool     quick_add_index(Ex::iterator, name_list_t& ind_free, name_list_t& ind_dummy) const;
+
 		};
 
 	}
