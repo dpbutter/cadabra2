@@ -304,6 +304,10 @@ namespace cadabra {
 			void    set_value_matches_index(bool);
 			bool    get_value_matches_index() const;
 
+			/// Let `match_subproduct` and `match_subsum` use the labels in this store to skip factors and
+			/// terms which cannot match. Has no effect with `set_value_matches_index`.
+			void    set_pattern_store(PatternStore *);
+
 			/// Match two subtrees taking into account symbol
 			/// properties. 'i1' can be a pattern.
 			/// Returns subtree_match or one of the no_match
@@ -442,6 +446,9 @@ namespace cadabra {
 			const Properties& properties;
 
 			bool value_matches_index;
+			PatternStore *patterns=0;
+			/// Can these two not match, according to their labels?
+			bool different_patterns(Ex::iterator rule, Ex::iterator object) const;
 
 			/// Internal entry point. This comparison function tries to match
 			/// a single node in the tree, except when the node is an

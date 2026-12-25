@@ -8,6 +8,9 @@
 #include "PatternStore.hh"
 #include "properties/Coordinate.hh"
 #include "properties/Indices.hh"
+#include "properties/Integer.hh"
+#include "Exceptions.hh"
+#include <functional>
 #include <random>
 #include <type_traits>
 #include <vector>
@@ -355,4 +358,152 @@ TEST_CASE("C++: labels stay correct in random changes", "[patterns]")
 			REQUIRE( other.patterns->consistent(ex->begin()) );
 			}
 		}
+	}
+
+static void indices(Kernel& k, const std::string& names, const std::string& args)
+	{
+	k.inject_property(new Indices(), k.ex_from_string(names), k.ex_from_string(args));
+	}
+
+static void vector_spinor(Kernel& k)
+	{
+	indices(k, "{m,n}", "vector");
+	indices(k, "{a,b}", "spinor");
+	}
+
+TEST_CASE("C++: labels which cannot match", "[patterns]")
+	{
+	// Whenever the comparator finds a match between two subtrees, their labels have to allow it.
+	auto values_tr = [](Kernel& k) {
+		k.inject_property(new Coordinate(), k.ex_from_string("{t,r}"), 0);
+		indices(k, "{m,n}", "name=vector, values={t,r}");
+		};
+	auto values_other_set = [](Kernel& k) {
+		indices(k, "{a,b}", "spinor");
+		indices(k, "{m,n}", "name=vector, values={a,c}");
+		};
+	auto integer_indices = [](Kernel& k) {
+		indices(k, "{m,n}", "name=vector, values={1,2,3}");
+		};
+	auto undeclared_integer = [](Kernel& k) {
+		k.inject_property(new Integer(), k.ex_from_string("{z,w}"), k.ex_from_string("1..3"));
+		};
+	auto fixed_position = [](Kernel& k) {
+		indices(k, "{m,n}", "name=vector, position=fixed");
+		};
+	struct case_t {
+		const char                   *rule, *ex;
+		std::function<void(Kernel&)>  declare;
+		};
+	const std::vector<case_t> cases = {
+		{ "A_{m}",              "A_{n}, A_{a}, B_{m}",                     vector_spinor },
+		{ "A_{z}",              "A_{n}, A_{a}, A_{w}, A_{1}, B_{z}",       vector_spinor },
+		{ "A_{m?}",             "A_{n}, A_{a}, A_{w}, A_{1}, A(n)",        vector_spinor },
+		{ "A??",                "A_{n}, f(B, C) + 3 Q",                    vector_spinor },
+		{ "f(A??, B)",          "f(C, B) + f(D E, B) + f(B, C) + g(C, B)", nullptr },
+		{ "A?_{m}",             "A_{n}, B_{m}, C_{a}, D_{m n}",            vector_spinor },
+		{ "\\partial_{m}{B??}", "\\partial_{n}{A B}, \\partial_{a}{C}",    vector_spinor },
+		{ "A B",                "A B C + Q",                               nullptr },
+		{ "B + C",              "A + B + C",                               nullptr },
+		{ "A_{1}",              "X^{m}, X^{t}, A_{1}, A_{2}",              values_tr },
+		{ "X^{t}",              "X^{m}, X^{t}, A_{1}, A_{2}",              values_tr },
+		{ "X^{m}",              "X^{m}, X^{t}, X^{r}, X_{t}, A_{1}",       values_tr },
+		{ "A#",                 "A18 + B",                                 nullptr },
+		{ "A18",                "A# + A18 + B",                            nullptr },
+		{ "3 A_{m}",            "A_{n}, 3 A_{n}, A_{a}",                   vector_spinor },
+		{ "A_{m} B_{m}",        "A_{n} B_{n}, A_{m} B_{n}",                vector_spinor },
+		// Values from another index set (Compare.cc, values() branch).
+		{ "X^{m}",              "X^{a}, X^{b}, X^{c}, X^{n}, X^{q}",       values_other_set },
+		// Integer values via Indices(values={..}) and via Integer.
+		{ "A_{m}",              "A_{1}, A_{2}, A_{7}, A_{n}, A_{z}",       integer_indices },
+		{ "A_{z}",              "A_{1}, A_{2}, A_{7}, A_{w}, A_{q}",       undeclared_integer },
+		// Free-position indices against arguments and the other position.
+		{ "A_{m}",              "A(n), A^{n}, A(z), A(m)",                 vector_spinor },
+		{ "A_{m} B_{m}",        "A_{n} B(n), A_{n} B^{n}",                 vector_spinor },
+		{ "A(m)",               "A_{n}, A(n), A_{m}",                      vector_spinor },
+		{ "A_{m}",              "A^{n}, A_{n}",                            fixed_position },
+		// Range wildcards and nested patterns.
+		{ "A_{#}",              "A_{m n}, A_{m}, A, B_{m}",                vector_spinor },
+		{ "f(g(A??), C)",       "f(g(B), C) + f(g(B C), C) + f(h(B), C)",  nullptr },
+		{ "A?(B)",              "f(B) + g(B) + f(C) + f(B, C)",            nullptr },
+		{ "A?",                 "A + B + A B + A + C + f(A)",              nullptr },
+		{ "A?(B, C)",           "B C, f(B, C), B + C, f(C, B)",            nullptr },
+		{ "f(2)",               "f(2) + f(3) + f(x)",                      nullptr },
+		// Sums in index positions are implicit patterns too.
+		{ "A_{z}",              "A_{m+n}, A_{w}, A_{n}",                   vector_spinor },
+		{ "A_{m+n}",            "A_{z}, A_{p+q}, A_{m}",                   vector_spinor },
+		{ "A_{\\dot{m}}",       "A_{\\dot{n}}, A_{\\dot{a}}, A_{n}",       vector_spinor },
+		// A range wildcard covers only its own parent's children; a repeated
+		// name wildcard still has its children matched (each list has one
+		// non-match and one match).
+		{ "f(A_{#}, B)",        "f(A_{m}, C), f(A_{m n}, B)",              nullptr },
+		{ "f(g(#), B)",         "f(g(C), h(D)), f(g(C), B)",               nullptr },
+		{ "f(A?(B), A?(C))",    "f(g(B), g(D)), f(g(B), g(C))",            nullptr },
+		{ "f(A_{m?}, m?(B))",   "f(A_{n}, n(D)), f(A_{n}, n(B))",          nullptr },
+		// Values which are not in the position of an index.
+		{ "A_{m}",              "A(1), A(2), A(7), A(x)",                  integer_indices },
+		{ "X_{m}",              "X(t), X(r), X(s), X^{t}",                 values_tr },
+		// Numbered and bracketed indices.
+		{ "A_{m1 m#}",          "A_{m2 m3}, A_{m1 m2}, A_{m# m1}",         nullptr },
+		{ "A_{(m n)}",          "A_{m n}, A_{(m n)}, A_{(a b)}",           vector_spinor },
+		};
+	auto is_match = [](Ex_comparator::match_t m) {
+		return m==Ex_comparator::match_t::subtree_match || m==Ex_comparator::match_t::match_index_less
+		       || m==Ex_comparator::match_t::match_index_greater;
+		};
+	size_t num_match=0, num_allowed=0, num_all=0;
+	for(const case_t& one: cases)
+		for(const case_t& two: cases) {
+			Kernel k;
+			if(one.declare) one.declare(k);
+			auto rule = k.ex_from_string(one.rule);
+			auto ex   = k.ex_from_string(two.ex);
+			for(Ex::iterator r=rule->begin(); r!=rule->end(); ++r)
+				for(Ex::iterator e=ex->begin(); e!=ex->end(); ++e) {
+					Ex_comparator comp(k.properties);
+					const bool match   = is_match(comp.equal_subtree(r, e));
+					const bool allowed = k.patterns->could_match(k.patterns->pattern_of(r), k.patterns->pattern_of(e));
+					INFO( Ex(r) << " and " << Ex(e) << " with rule " << one.rule );
+					REQUIRE( (allowed || !match) );
+					num_match+=match; num_allowed+=allowed; ++num_all;
+					}
+			}
+	// Labels should not allow much more than what matches.
+	INFO( num_match << " match, " << num_allowed << " allowed, of " << num_all );
+	CHECK( 2*num_allowed < 5*num_match );
+	}
+
+TEST_CASE("C++: rule table", "[patterns]")
+	{
+	Kernel k;
+	vector_spinor(k);
+	typedef RuleTable::lhs_t lhs_t;
+	auto pat = [&](const char *s) { return pattern_of(k, s); };
+	const std::vector<lhs_t> rules = {
+		{ lhs_t::kind_t::prod,   { pat("A_{m}"), pat("B_{m}") } },
+		{ lhs_t::kind_t::single, { pat("A_{n}") } },
+		{ lhs_t::kind_t::prod,   { pat("A_{m}"), pat("A_{n}") } },
+		{ lhs_t::kind_t::single, { pat("A??") } },
+		{ lhs_t::kind_t::sum,    { pat("C"), pat("D") } },
+		};
+	auto table = k.patterns->rule_table(rules);
+	REQUIRE( k.patterns->rule_table(rules) == table );
+	typedef std::vector<uint32_t> list;
+	REQUIRE( table->rules_for(pat("A_{m}")) == list{1, 3} );
+	REQUIRE( table->rules_for(pat("A_{a}")) == list{3} );
+	REQUIRE( table->rules_for(pat("A B")) == list{0, 2, 3} );
+	REQUIRE( table->rules_for(pat("A + B")) == list{3, 4} );
+
+	auto has_needed = [&](uint32_t rule, const char *s) {
+		RuleTable::children_t c;
+		table->collect(k.ex_from_string(s)->begin(), c);
+		return table->has_needed(rule, c);
+		};
+	REQUIRE( has_needed(0, "A_{m} C B_{n}") );
+	REQUIRE( !has_needed(0, "A_{m} C B_{a}") );
+	// Needs two different factors with the same pattern.
+	REQUIRE( !has_needed(2, "A_{m} B_{n}") );
+	REQUIRE( has_needed(2, "A_{m} B_{n} A_{m}") );
+	REQUIRE( has_needed(4, "D + E + C") );
+	REQUIRE( !has_needed(4, "D + E") );
 	}

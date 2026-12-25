@@ -112,87 +112,154 @@ substitute::substitute(const Kernel& k, Ex& tr, Ex& args_, bool partial)
 	// std::cerr << "preparation took " << sw << std::endl;
 	}
 
+substitute::rule_t substitute::make_rule(iterator arrow)
+	{
+	rule_t rule;
+	rule.arrow=arrow;
+	rule.lhs=tr.begin(arrow);
+	if(*rule.lhs->name=="\\conditional") {
+		rule.lhs=tr.begin(rule.lhs);
+		rule.conditions=rule.lhs;
+		rule.conditions.skip_children();
+		++rule.conditions;
+		}
+	else rule.conditions=tr.end();
+	rule.any_name = rule.lhs->is_object_wildcard() || rule.lhs->is_name_wildcard() || rule.lhs->name->size()==0;
+	rule.dummies  = lhs_contains_dummies[arrow];
+	return rule;
+	}
+
+void substitute::prepare_rules()
+	{
+	rules.clear();
+	std::vector<RuleTable::lhs_t> patterns;
+	cadabra::do_list(args, args.begin(), [&](Ex::iterator arrow) {
+		rules.push_back(make_rule(arrow));
+		const iterator& lhs=rules.back().lhs;
+		RuleTable::lhs_t pat;
+		if(*lhs->name=="\\prod" || *lhs->name=="\\sum") {
+			pat.kind = *lhs->name=="\\prod" ? RuleTable::lhs_t::kind_t::prod : RuleTable::lhs_t::kind_t::sum;
+			for(sibling_iterator ch=args.begin(lhs); ch!=args.end(lhs); ++ch)
+				pat.patterns.push_back(kernel.patterns->pattern_of(ch));
+			}
+		else if(lhs->name->size()==0)
+			pat.kind=RuleTable::lhs_t::kind_t::any;
+		else {
+			pat.kind=RuleTable::lhs_t::kind_t::single;
+			pat.patterns.push_back(kernel.patterns->pattern_of(lhs));
+			}
+		patterns.push_back(std::move(pat));
+		return true;
+		});
+	table=kernel.patterns->rule_table(patterns);
+	table_generation=kernel.patterns->generation();
+	comparator.set_pattern_store(kernel.patterns.get());
+	}
+
 bool substitute::can_apply(iterator st)
 	{
-	// std::cerr << "attempting to match at " << st << std::endl;
+	// If the rules can change while we work, or with this setting of the comparator, simply try all rules.
+	if(&args==&tr || comparator.get_value_matches_index()) {
+		Ex::iterator found = cadabra::find_in_list(args, args.begin(), [&](Ex::iterator arrow) {
+			return can_apply_rule(make_rule(arrow), st) ? arrow : Ex::iterator(args.end());
+			});
+		return found!=args.end();
+		}
 
-	Ex::iterator found = cadabra::find_in_list(args, args.begin(), [&](Ex::iterator arrow) {
-		iterator lhs=tr.begin(arrow);
-		if(*lhs->name=="\\conditional") {
-			lhs=tr.begin(lhs);
-			conditions=lhs;
-			conditions.skip_children();
-			++conditions;
-			}
-		else conditions=tr.end();
+	const pattern_t pattern=kernel.patterns->pattern_of(st);
+	if(!table || table_generation!=kernel.patterns->generation())
+		prepare_rules();
 
-		if(lhs->name!=st->name && !lhs->is_object_wildcard() && !lhs->is_name_wildcard() && lhs->name->size()>0)
-			return args.end();
+#ifdef CADABRA_DEBUG_LABELS
+	// Check that the rules which are skipped do not match.
+	{
+	const std::vector<uint32_t>& try_rules=table->rules_for(pattern);
+	table->collect(st, children);
+	comparator.set_pattern_store(0);
+	for(uint32_t i=0; i<rules.size(); ++i) {
+		const bool composite = *rules[i].lhs->name=="\\prod" || *rules[i].lhs->name=="\\sum";
+		if(std::find(try_rules.begin(), try_rules.end(), i)!=try_rules.end())
+			if(!composite || table->has_needed(i, children)) continue;
+		if(can_apply_rule(rules[i], st))
+			throw InternalError("substitute: skipped a rule which can be applied");
+		}
+	comparator.set_pattern_store(kernel.patterns.get());
+	}
+#endif
 
-		// Only clear once we know that we need the comparator; most rules
-		// are rejected by the test above.
-		comparator.clear();
-		Ex_comparator::match_t ret;
-		comparator.lhs_contains_dummies=lhs_contains_dummies[arrow];
-		// std::cerr << "lhs_contains_dummies " << comparator.lhs_contains_dummies << std::endl;
-
-		//	HERE: we need to have one entry point for matching, which dispatches depending
-		// on whether we have a normal node, a product, a sum or a sibling range with
-		// sibling wildcards. We also need a simple notation (and an exception at top
-		// level for plus and prod).
-		//
-		//	> ex:=A+B+C+D;
-		// A + B + C + D
-		// > substitute(_, $B+C -> Q$)
-
-		if(*lhs->name=="\\prod")     ret=comparator.match_subproduct(tr, lhs, tr.begin(lhs), st, conditions);
-		else if(*lhs->name=="\\sum") ret=comparator.match_subsum(tr, lhs, tr.begin(lhs), st, conditions);
-		else {
-			DEBUGLN( std::cerr << "substitute::can_apply: testing " << lhs << " against " << st << std::endl; );
-			ret=comparator.match_subtree(tr, lhs, st, conditions);
-			}
-
-		if(ret == Ex_comparator::match_t::subtree_match ||
-			ret == Ex_comparator::match_t::match_index_less ||
-			ret == Ex_comparator::match_t::match_index_greater) {
-			use_rule=arrow;
-			// std::cout << comparator.replacement_map.print_tree() << "\n";
-			// If we are not matching a partial sum or partial product, need to check that all
-			// terms or factors are accounted for.
-			if(!partial) {
-				if(*lhs->name=="\\prod") {
-					if(*st->name!="\\prod")
-						return args.end();
-					
-					DEBUGLN(std::cerr << "substitute::can_apply: partial=false, so " 
-							  << comparator.factor_locations.size()
-							  << " has to equal "
-							  << tr.number_of_children(st) << std::endl;)
-					if(comparator.factor_locations.size()!=tr.number_of_children(st))
-						return args.end();
-					}
-				else {
-					// If lhs is not a product, then we need to check that the node in the
-					// expression we act on does not sit inside a product (and hence has
-					// more factors).
-					if(tr.is_head(st) || (*tr.parent(st)->name)!="\\prod")
-						return arrow;
-					else
-						return args.end();
-					}
+	bool collected=false;
+	for(uint32_t i: table->rules_for(pattern)) {
+		// The pattern of an index does not contain its name.
+		if(rules[i].lhs->name!=st->name && !rules[i].any_name) continue;
+		if(*rules[i].lhs->name=="\\prod" || *rules[i].lhs->name=="\\sum") {
+			if(!collected) {
+				table->collect(st, children);
+				collected=true;
 				}
-
-			return arrow;
+			if(!table->has_needed(i, children)) continue;
 			}
+		if(can_apply_rule(rules[i], st)) return true;
+		}
+	return false;
+	}
 
-		return args.end();
-		});
-	//	if(found!=args.end())
-	//		std::cerr << "rule working: " << Ex(found) << std::endl;
-	//	else
-	//		std::cerr << "rule not working, going to return " << (found!=args.end()) << std::endl;
+bool substitute::can_apply_rule(const rule_t& rule, iterator st)
+	{
+	const iterator& lhs=rule.lhs;
+	if(lhs->name!=st->name && !rule.any_name)
+		return false;
 
-	return found!=args.end();
+	// Only clear once we know that we need the comparator; most rules
+	// are rejected by the test above.
+	comparator.clear();
+	Ex_comparator::match_t ret;
+	comparator.lhs_contains_dummies=rule.dummies;
+
+	//	HERE: we need to have one entry point for matching, which dispatches depending
+	// on whether we have a normal node, a product, a sum or a sibling range with
+	// sibling wildcards. We also need a simple notation (and an exception at top
+	// level for plus and prod).
+	//
+	//	> ex:=A+B+C+D;
+	// A + B + C + D
+	// > substitute(_, $B+C -> Q$)
+
+	if(*lhs->name=="\\prod")     ret=comparator.match_subproduct(tr, lhs, tr.begin(lhs), st, rule.conditions);
+	else if(*lhs->name=="\\sum") ret=comparator.match_subsum(tr, lhs, tr.begin(lhs), st, rule.conditions);
+	else {
+		DEBUGLN( std::cerr << "substitute::can_apply: testing " << lhs << " against " << st << std::endl; );
+		ret=comparator.match_subtree(tr, lhs, st, rule.conditions);
+		}
+
+	if(ret != Ex_comparator::match_t::subtree_match &&
+	      ret != Ex_comparator::match_t::match_index_less &&
+	      ret != Ex_comparator::match_t::match_index_greater)
+		return false;
+
+	use_rule=rule.arrow;
+	// If we are not matching a partial sum or partial product, need to check that all
+	// terms or factors are accounted for.
+	if(!partial) {
+		if(*lhs->name=="\\prod") {
+			if(*st->name!="\\prod")
+				return false;
+
+			DEBUGLN(std::cerr << "substitute::can_apply: partial=false, so "
+					  << comparator.factor_locations.size()
+					  << " has to equal "
+					  << tr.number_of_children(st) << std::endl;)
+			if(comparator.factor_locations.size()!=tr.number_of_children(st))
+				return false;
+			}
+		else {
+			// If lhs is not a product, then we need to check that the node in the
+			// expression we act on does not sit inside a product (and hence has
+			// more factors).
+			return tr.is_head(st) || (*tr.parent(st)->name)!="\\prod";
+			}
+		}
+
+	return true;
 	}
 
 Algorithm::result_t substitute::apply(iterator& st)

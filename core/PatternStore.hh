@@ -1,6 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
+#include <memory>
+#include <set>
 #include <unordered_map>
 #include <vector>
 #include "Storage.hh"
@@ -16,13 +19,72 @@ namespace cadabra {
 	///
 	/// Description of a pattern. Contains only what plays a role when deciding whether
 	/// expressions could match: multipliers, `content`, brackets, and the names and positions
-	/// of indices are not part of it. All sums have the same pattern, and so have all products.
+	/// of indices are not part of it. All sums have the same pattern, and so have all products
+	/// (but in the position of an index, they are indices like any other). Indices which contain a wildcard are kept by name.
 
 	struct PatternKey {
-		enum class kind_t : uint8_t { sum, prod, index_typed, index_other, node };
+		enum class kind_t : uint8_t { sum, prod, index_typed, index_other, index_wildcard, node };
 		kind_t                 kind;
-		nset_t::iterator       name;      // node: name of the node; index_typed: Indices::set_name; otherwise name_set.end()
+		nset_t::iterator       name;      // node, index_wildcard: name of the node; index_typed: Indices::set_name; otherwise name_set.end()
 		std::vector<pattern_t> children;  // node only: patterns of the children, in order
+		};
+
+	class PatternStore;
+
+	/// \ingroup core
+	///
+	/// Tells which of a list of substitution rules could match a node, given the pattern of that
+	/// node and of its children. Depends only on the patterns of the left-hand sides. See
+	/// `PatternStore::rule_table`.
+
+	class RuleTable {
+		public:
+			/// The left-hand side of a rule. For products and sums, contains the patterns of the
+			/// factors or terms, which can match in any order; otherwise, the pattern itself.
+			struct lhs_t {
+				enum class kind_t : uint8_t { any, single, prod, sum };
+				kind_t                 kind;
+				std::vector<pattern_t> patterns;
+				bool operator==(const lhs_t& other) const
+					{
+					return kind==other.kind && patterns==other.patterns;
+					}
+				};
+
+			RuleTable(PatternStore&, const std::vector<lhs_t>&);
+
+			/// The rules (by their position in the list, in order) which could match a node with this
+			/// pattern, without looking at the factors or terms of a product or sum.
+			const std::vector<uint32_t>& rules_for(pattern_t);
+
+			/// Collects which factors or terms of rules occur in a product or sum.
+			struct children_t {
+				std::vector<uint64_t> once, twice;
+				};
+			void collect(const Ex::iterator_base& prod_or_sum, children_t&);
+			/// Does the product or sum have all factors or terms which this rule needs?
+			bool has_needed(uint32_t rule, const children_t&) const;
+
+		private:
+			struct need_t {
+				uint32_t word;
+				uint64_t once, twice;  // bits which have to occur, and those which have to occur more than once
+				};
+			struct entry_t {
+				bool                   rules_known=false, bits_known=false;
+				std::vector<uint32_t>  rules;
+				};
+
+			entry_t&        entry(pattern_t);
+			const uint64_t *bits(pattern_t);
+
+			PatternStore&                    store;
+			std::vector<lhs_t>               rules;
+			std::vector<std::vector<need_t>> needs;     // per rule
+			std::vector<pattern_t>           children;  // different patterns of factors and terms; each has one bit
+			size_t                           words;
+			std::deque<entry_t>              entries;   // per pattern of a node; does not move when it grows
+			std::vector<uint64_t>            bits_;     // ditto, `words` for each
 		};
 
 	/// \ingroup core
@@ -45,6 +107,20 @@ namespace cadabra {
 
 			/// The pattern of the subtree at the given node.
 			pattern_t pattern_of(const Ex::iterator_base&);
+
+			/// Could a rule with the first pattern as its left-hand side, or as part of that, match an
+			/// object with the second pattern? If this returns false, then
+			/// `Ex_comparator::equal_subtree` with its default settings does not find a match.
+			bool      could_match(pattern_t rule, pattern_t object)
+				{
+				if(rule<matches.size() && object<matches[rule].size() && matches[rule][object]!=0)
+					return matches[rule][object]==1;
+				return could_match_(rule, object);
+				}
+
+			/// Get the table for a list of rules, given their left-hand sides. Shared by all lists of
+			/// rules with the same patterns.
+			std::shared_ptr<RuleTable> rule_table(const std::vector<RuleTable::lhs_t>&);
 
 			/// The description of a pattern; throws std::out_of_range if there is no such pattern.
 			const PatternKey& key(pattern_t) const;
@@ -78,6 +154,26 @@ namespace cadabra {
 			std::unordered_map<PatternKey, pattern_t, key_hash_t, key_equal_t> ids;
 			std::vector<const PatternKey *>                                    keys;     // point into `ids`
 			std::vector<pattern_t>                                             pending;  // used by `label`
+
+			/// Results of `could_match`, first by rule, then by object: 0 not known, 1 yes, 2 no.
+			std::vector<std::vector<uint8_t>>                                  matches;
+
+			struct lhs_hash_t {
+				size_t operator()(const std::vector<RuleTable::lhs_t>&) const;
+				};
+			std::unordered_map<std::vector<RuleTable::lhs_t>, std::shared_ptr<RuleTable>, lhs_hash_t> tables;
+
+			/// What the values of indices of a certain type can be.
+			struct index_values_t {
+				bool                          any=false;  // not known
+				std::set<const std::string *> names;      // names of the values
+				std::set<const std::string *> sets;       // types of the values which are indices themselves
+				};
+			std::unordered_map<const std::string *, index_values_t> index_values;
+
+			bool                  could_match_(pattern_t rule, pattern_t object);
+			bool                  compare(const PatternKey& rule, const PatternKey& object);
+			const index_values_t& values_of(const std::string *set_name);
 
 			/// Discard all patterns if the properties have changed.
 			void      sync();

@@ -1,4 +1,5 @@
 #include "Compare.hh"
+#include "PatternStore.hh"
 #include "Algorithm.hh" // FIXME: only needed because index_iterator is in there
 #include "Exceptions.hh"
 #include <sstream>
@@ -581,6 +582,30 @@ namespace cadabra {
 		value_matches_index=v;
 		}
 
+	void Ex_comparator::set_pattern_store(PatternStore *p)
+		{
+		patterns=p;
+		}
+
+	bool Ex_comparator::different_patterns(Ex::iterator rule, Ex::iterator object) const
+		{
+		if(patterns==0 || value_matches_index) return false;
+		const pattern_t r=patterns->pattern_of(rule);
+		if(patterns->could_match(r, patterns->pattern_of(object))) return false;
+#ifdef CADABRA_DEBUG_LABELS
+		Ex_comparator check(properties);
+		switch(check.equal_subtree(rule, object)) {
+			case match_t::subtree_match:
+			case match_t::match_index_less:
+			case match_t::match_index_greater:
+				throw InternalError("Objects with labels which cannot match do match");
+			default:
+				break;
+			}
+#endif
+		return true;
+		}
+
 	std::string Ex_comparator::tab() const
 		{
 		std::string ret;
@@ -1126,7 +1151,8 @@ namespace cadabra {
 			// The factor 'tofind' can only be matched against a factor in the subproduct if we
 			// have not already previously matched part of the lhs to this factor. We check that first.
 
-			if(std::find(factor_locations.begin(), factor_locations.end(), start)==factor_locations.end()) {
+			if(!different_patterns(tofind, start)
+			      && std::find(factor_locations.begin(), factor_locations.end(), start)==factor_locations.end()) {
 
 				// Compare this factor with 'tofind'.
 
@@ -1226,7 +1252,8 @@ namespace cadabra {
 			// The term 'tofind' can only be matched against a term in the sub-sum if we
 			// have not already previously matched part of the lhs to this term. We check that first.
 
-			if(std::find(factor_locations.begin(), factor_locations.end(), start)==factor_locations.end()) {
+			if(!different_patterns(tofind, start)
+			      && std::find(factor_locations.begin(), factor_locations.end(), start)==factor_locations.end()) {
 
 				// Compare this factor with 'tofind'.
 

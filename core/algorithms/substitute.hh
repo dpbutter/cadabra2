@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Algorithm.hh"
+#include "PatternStore.hh"
 #include "algorithms/sort_product.hh"
 #include "lru_cache.hh"
 
@@ -47,7 +48,22 @@ namespace cadabra {
 			Ex&     args;
 
 			iterator      use_rule;
-			iterator      conditions;
+
+			struct rule_t {
+				iterator arrow, lhs, conditions;
+				bool     any_name;    // lhs can match nodes with a different name
+				bool     dummies;     // lhs contains dummies
+				};
+			rule_t make_rule(iterator arrow);
+			/// Can the rule be applied to the node? If so, sets `use_rule` and fills `comparator`.
+			bool   can_apply_rule(const rule_t&, iterator);
+
+			/// Set `rules` and `table`.
+			void   prepare_rules();
+			std::vector<rule_t>        rules;
+			std::shared_ptr<RuleTable> table;
+			uint32_t                   table_generation;
+			RuleTable::children_t      children;
 
 			std::map<iterator, bool> lhs_contains_dummies, rhs_contains_dummies;
 
