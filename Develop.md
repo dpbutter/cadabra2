@@ -74,6 +74,12 @@ On top of the merges:
    the full check. Main script 1.15 s -> 1.03 s, `action3a` 14.1 s -> 11.4 s. See "Quick check of the
    indices" below. Test: `tests/dummies.cdb` test10 (also passes on `master`).
 
+8. **Replacement map of `Ex_comparator` as a `boost::container::flat_map`**, ordered by the address of the names,
+   and only restored after a failed attempt if something was added. Test: `tests/substitute.cdb` test134b.
+9. **Patterns `name{#}` are matched without a comparator** (`pattern::match_simple`). Test:
+   `tests/properties.cdb` test08. Together with 8.: main script 1.03 s -> 0.96 s, `action3a` 11.4 s -> 10.4 s.
+   See "Replacement map" below. Both tests also pass on the version before.
+
 The user's `prop_enhacements` (type-grouped property dictionary, Python property dictionary) is
 **not** included: once the caches are in it adds no speed (3.43 s against 3.39 s), and it changes
 which property wins when several match the same object (declaration order on `master`; by type,
@@ -131,15 +137,16 @@ at a time:
 | + clearing the comparator later | 6.82 s | 7.35 s | 1.61 s |
 | + cheaper index classification | 6.05 s | 6.47 s | 1.46 s |
 | + finishing terms one by one | 5.11 s | 5.43 s | not measured |
-| **+ quick check of the indices** | **4.58 s** | **4.62 s** | not measured |
+| + quick check of the indices | 4.58 s | 4.62 s | not measured |
+| **+ replacement map, `name{#}`** | **4.22 s** | **4.13 s** | not measured |
 
-(Last two rows: measured later, 3 runs at a time, each against the row above it, which then gave 6.09 s and
-6.45 s, and 5.23 s and 5.55 s.)
+(Last three rows: measured later, 3 runs at a time, each against the row above it, which then gave 6.09 s and
+6.45 s, 5.23 s and 5.55 s, and 4.58 s and 4.60 s.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices |
-|---|---|---|---|---|
-| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` |
+|---|---|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
@@ -262,12 +269,38 @@ scripts it settles 99.3% of 204000 checks. **It has to follow when `classify_ind
   scripts, random expressions), of which 144000 with an error; the quick check accepted none of these. Five
   versions of it which were broken on purpose were all found by this comparison, and by test10.
 
+## Replacement map
+
+`subtree_compare` was called 221 million times in `action3a`, 55% of it only to order the replacement map of
+`Ex_comparator` (what was matched to which index or pattern) and 26% to order the maps of indices. Counted for the
+replacement map in `action3a`: 43 million times cleared (95% empty), 42.5 million copies (86% of them restoring an
+unchanged map after a factor did not match), 21 million searches (79% in an empty map), at most 21 entries.
+
+Alternatives, medians against the version before (3 runs at a time):
+
+| Replacement map | `action2` | `big3` | `action3a` | main script |
+|---|---|---|---|---|
+| `std::map`, by address of the name | -3.4% | -3.9% | -3.3% | not measured |
+| `std::unordered_map` | -6.1% | -7.7% | -6.6% | -3.8% |
+| `boost::container::flat_map`, by address | -6.8% | -8.0% | -6.5% | -5.6% |
+| unsorted vector | -7.2% | -9.1% | -7.6% | -5.6% |
+| `flat_map`, restore only if changed | -7.9% | -9.0% | -7.5% | -6.5% |
+| **the same, and `name{#}` without comparator** | **-8.6%** | **-10.0%** | **-8.8%** | **-6.5%** |
+| vector, undo by truncating, and `name{#}` | -9.0% | -11.0% | -9.3% | -6.5% |
+
+- The vector is slightly faster, but needs a container class of our own. `std::flat_map` needs C++23, and
+  `boost::unordered_flat_map` needs Boost 1.81 (we require 1.71; only tested with 1.92).
+- Comparing the sizes is enough to see whether a map changed, because matching only adds entries.
+- The order now differs from run to run. Only `\indexpairs` goes through the whole map, and it counts equal
+  pairs. `evaluate` uses the first match in `index_value_map`, so that remains a `std::map` ordered by text.
+- To do (user's wish): `Lazy_Ex` should be internal to `Compare`, but `substitute` and `evaluate` read these maps.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
    script.
 2. **Comparator reset cost.** `destroy_comparator` → `reset()` clears five containers on every
-   lookup (~4% before single-symbol matching, probably less now). Clear only what was used, or keep allocated nodes.
+   lookup (~4% before single-symbol matching). Mostly done for the replacement map, see above.
 3. **Allocation churn** (`malloc`/`free` 12.5%): small allocations in matching (comparator maps,
    temporary `Ex`). A pmr arena per algorithm call, or reusing containers, could help.
 4. **String-keyed ordered maps** (~7%): maps ordered by name compare the strings
@@ -277,8 +310,9 @@ scripts it settles 99.3% of 204000 checks. **It has to follow when `classify_ind
    classification per replacement. Mostly done, see above (moving map entries, quick check).
 6. **Start-up**: importing sympy and matplotlib takes 0.27 s per process. Not a target (user's
    decision, 2026-12-24): it is a one-time cost which only shows because the test scripts are small.
-7. **`subtree_compare`** (10.5% self): the core comparison; check for avoidable calls (e.g. maps
-   of `Lazy_Ex` ordered by full subtree comparison).
+7. **`subtree_compare`** (10.5% self): the core comparison; most calls came from ordering maps.
+   Done for the replacement map, see above; the maps of indices are left (26% of the calls, 4.5% of the time), but
+   their order can decide which dummy names are chosen.
 
 ### A ceiling for the node map / pattern store
 
