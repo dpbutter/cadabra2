@@ -80,8 +80,11 @@ On top of the merges:
 9. **Patterns `name{#}` are matched without a comparator** (`pattern::match_simple`). Test:
    `tests/properties.cdb` test08. Together with 8.: main script 1.03 s -> 0.96 s, `action3a` 11.4 s -> 10.4 s.
    See "Replacement map" below. Both tests also pass on the version before.
+10. **Global names for the multipliers 0, 1 and -1** (`rat_zero`, `rat_one`, `rat_minus_one` in `Storage.hh`), and
+    `cleanup_numericalflat` skips factors with multiplier 1. Main script 1.05 s -> 0.97 s, `action3a`
+    10.7 s -> 9.5 s. See "Multipliers 0, 1 and -1" below. Test: `tests/algebra.cdb` test38 (also passes on `master`).
 
-10. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+11. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
     rule was applied wrongly (also on `master`):
     - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
       (`tests/substitute.cdb` test136, there test135);
@@ -317,6 +320,28 @@ Alternatives, medians against the version before (3 runs at a time):
   pairs. `evaluate` uses the first match in `index_value_map`, so that remains a `std::map` ordered by text.
 - The maps are private. `substitute` and `evaluate` use `matched_to`, `object_matched_to` and `value_of_index` of
   `Ex_comparator`, so that `Lazy_Ex` is only used inside `Compare.hh/.cc`.
+
+## Multipliers 0, 1 and -1
+
+Multipliers are iterators into `rat_set`, in which every value is stored only once. `it->multiplier==rat_one` is
+therefore the same as `*it->multiplier==1`, but the latter first builds a GMP fraction for the 1. The three
+names are the user's idea; they are defined right after `rat_set`, so that these exact values get the entries, and
+not e.g. `1.0`. Medians, 1-4 runs at a time, output identical to `master`:
+
+| Script | before | names, `cleanup_numericalflat` | also the other comparisons |
+|---|---|---|---|
+| `action2` | 2.69 s | 2.39 s (-11%) | 2.38 s (-12%) |
+| `big2` | 4.35 s | 4.00 s (-8%) | 3.97 s (-9%) |
+| `big3` | 4.41 s | 4.01 s (-9%) | 3.97 s (-10%) |
+| `action3a` (1 run) | 10.67 s | 9.63 s (-10%) | 9.52 s (-11%) |
+| main script | 1.05 s | 0.99 s (-6%) | 0.97 s (-8%) |
+
+- Use these names for new code which compares the multiplier of a node with 0, 1 or -1. This is also correct for
+  fractions which are not reduced: GMP says that `0/5` is not equal to `0` (it compares numerator and denominator),
+  but `rat_set` compares by value, so that both have the same entry.
+- It does not work for a `multiplier_t` which is not in `rat_set`, such as a local variable.
+- `flip_sign` only switches the entry for 1 and -1; use it instead of `multiply(..., -1)`.
+- The display code still compares by value; it only runs when something is printed.
 
 ## Candidates for further squeezing (not done; estimates)
 
