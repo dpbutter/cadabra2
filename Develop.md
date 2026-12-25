@@ -412,7 +412,7 @@ not e.g. `1.0`. Medians, 1-4 runs at a time, output identical to `master`:
 Nodes can carry a label: the number of the pattern of the subtree in the `PatternStore` of the
 kernel. A pattern consists of the names of the nodes, with these exceptions: of an index only the
 type counts (the `Indices` set, or "other"), multipliers are left out, and all sums have the same
-pattern, and so have all products. The aim is to skip comparisons of objects whose labels show
+pattern, and so have all products (in the position of an index they count as indices). The aim is to skip comparisons of objects whose labels show
 that they cannot match. This is the node map work without the map, and with labels computed on
 request (`kernel.patterns->pattern_of(it)`) instead of after every change.
 
@@ -433,8 +433,8 @@ request (`kernel.patterns->pattern_of(it)`) instead of after every change.
   recomputes all labels and compares. The random test in `test_internals.cc` does so for all operations
   of `tree.hh`.
 
-Nothing uses the labels yet. Cost (medians, against `claude/devel`; `benchmarking5` is short and
-one step of the clock is 2%):
+Cost of the labels alone, before anything used them (medians, against `claude/devel`; `benchmarking5` is short
+and one step of the clock is 2%):
 
 | script | labels never requested | label of every visited node requested | eager labels and node map |
 |---|---|---|---|
@@ -443,6 +443,34 @@ one step of the clock is 2%):
 | `big2` | -0.7% | +0.7% | +17% |
 | `big3` | +0.3% | +1.7% | +18% |
 | `action3a` | +0.4% | +1.5% | +19% |
+
+### Labels in `substitute`
+
+- `PatternStore::could_match(rule, object)` tells whether an object with one label could be matched by (a part of) a
+  rule with the other. It walks the two patterns together, once per pair, and then remembers the answer. It has to
+  allow everything `Ex_comparator` does; e.g. `A_{m}` can match `A(1)` if the position of `m` is free.
+- `RuleTable` lists, for each label, the rules which could match, so most nodes are done after one lookup. For a
+  product or sum, it collects which factors of the rules occur (one bit for each), and a rule is only tried if
+  all its factors do, twice if it needs two of the same pattern. Tables are found by the labels of the rules,
+  not by the rules as an object, so changing a rule cannot leave an outdated table.
+- `match_subproduct` and `match_subsum` skip factors and terms whose label cannot match.
+- Not used with `set_value_matches_index` (`evaluate`), nor when an expression is substituted into itself.
+- With `CADABRA_DEBUG_LABELS`, everything which is skipped is compared anyway, and must not match.
+
+Medians of 3 runs, against `claude/devel`. "Names" is the same table, but only looks at the names of nodes and factors:
+
+| script | `claude/devel` | rule table (`claude/devel-proposals`) | names | labels |
+|---|---|---|---|---|
+| `action2` | 1.81 s | 1.56 s (-14%) | 1.54 s (-15%) | 1.39 s (-23%) |
+| `big2` | 2.90 s | 2.69 s (-7%) | 2.61 s (-10%) | 2.41 s (-17%) |
+| `big3` | 3.01 s | 2.75 s (-9%) | 2.70 s (-10%) | 2.54 s (-16%) |
+| `action3a` | 7.41 s | 6.56 s (-12%) | 6.36 s (-14%) | 5.93 s (-20%) |
+
+`benchmarking5` (0.56 s) does not change measurably.
+
+**Looking for the patterns of a rule in the tree instead?** In `action3a`, 2.47 of the 2.54 million visited nodes have
+no rule for their label. Visiting nodes takes at most 120 ms (2%) in total, and that is the most that a map
+from labels to nodes could save in `substitute`, before its upkeep. Only 13 of the 196 calls (11 ms) have no candidate at all.
 
 ## Candidates for further squeezing (not done; estimates)
 
