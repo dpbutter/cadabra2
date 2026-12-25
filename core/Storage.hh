@@ -54,6 +54,11 @@ namespace cadabra {
 	extern nset_t name_set;
 	extern rset_t rat_set;
 
+	/// The entries for 0, 1 and -1 in `rat_set`. As every value is in there only once,
+	/// comparing the multiplier of a node with one of these (`it->multiplier==rat_one`)
+	/// is the same as, but much faster than, comparing the values (`*it->multiplier==1`).
+	extern const rset_t::iterator rat_zero, rat_one, rat_minus_one;
+
 	/// \ingroup core
 	///
 	/// Elementary building block for a mathematical expression. Contains information about the

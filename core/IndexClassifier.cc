@@ -517,15 +517,13 @@ void IndexClassifier::name_list_t::remove(const entry_t *e)
 
 bool IndexClassifier::quick_add_index(Ex::iterator it, name_list_t& ind_free, name_list_t& ind_dummy) const
 	{
-	static const auto one=rat_set.insert(1).first;
-
 	if(it->fl.bracket!=str_node::b_none) return true; // not an index for `classify_indices` either
 	if(it->is_integer()) return true;                 // always ok
 
 	// Anything unusual is for the full check.
 	auto is_simple = [](Ex::iterator nd) {
 		const std::string& nm=*nd->name;
-		return nd->multiplier==one && nm.size()>0 && nm.back()!='?' && nm[0]!='#';
+		return nd->multiplier==rat_one && nm.size()>0 && nm.back()!='?' && nm[0]!='#';
 		};
 	if(!is_simple(it)) return false;
 

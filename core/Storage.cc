@@ -43,6 +43,11 @@ namespace cadabra {
 	nset_t    name_set;
 	rset_t    rat_set;
 
+	// These have to come after `rat_set`, and are the first ones to be added.
+	const rset_t::iterator rat_zero      = rat_set.insert(0).first;
+	const rset_t::iterator rat_one       = rat_set.insert(1).first;
+	const rset_t::iterator rat_minus_one = rat_set.insert(-1).first;
+
    // Simple pool for memory allocation.
 	std::pmr::unsynchronized_pool_resource                pool;
 	
@@ -903,8 +908,7 @@ namespace cadabra {
 
 	bool str_node::is_zero() const
 		{
-		if(*multiplier==0) return true;
-		return false;
+		return multiplier==rat_zero;
 		}
 
 	bool str_node::is_identity() const
@@ -1192,24 +1196,19 @@ namespace cadabra {
 
 	void zero(rset_t::iterator& num)
 		{
-		static rset_t::iterator rat_it_zero=rat_set.end();
-
-		if(rat_it_zero==rat_set.end())
-			rat_it_zero = rat_set.insert(0).first;
-		num=rat_it_zero;
+		num=rat_zero;
 		}
 
 	void one(rset_t::iterator& num)
 		{
-		static rset_t::iterator rat_it_one=rat_set.end();
-		
-		if(rat_it_one==rat_set.end())
-			rat_it_one = rat_set.insert(1).first;
-		num=rat_it_one; 
+		num=rat_one;
 		}
 
 	void flip_sign(rset_t::iterator& num)
 		{
+		if(num==rat_one)       { num=rat_minus_one; return; }
+		if(num==rat_minus_one) { num=rat_one;       return; }
+
 		multiplier_t fac = multiplier_t(-1)*(*num);
 		fac.canonicalize();
 		num=rat_set.insert(fac).first;

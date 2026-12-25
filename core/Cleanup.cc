@@ -794,7 +794,10 @@ namespace cadabra {
 		while(facs!=tr.end(it)) {
 			// std::cerr << "at " << *facs << std::endl;
 			if(facs->is_index()==false) { // Do not collect the number in e.g. \partial_{4}{A}.
-				factor*=*facs->multiplier;
+				if(facs->multiplier!=rat_one) {
+					factor*=*facs->multiplier;
+					ret=true;
+					}
 				if(facs->is_rational()) {
 					multiplier_t tmp; // FIXME: there is a bug in gmp which means we have to put init on next line.
 					tmp=mpq_class((*facs->name).c_str());
@@ -805,18 +808,14 @@ namespace cadabra {
 						facs=tr.end(it);
 					}
 				else {
-					if(*facs->multiplier!=1)
-						ret=true;
 					one(facs->multiplier);
 					++facs;
 					}
 				}
 			else ++facs;
 			}
-		if(factor!=1)
-			ret=true;
-
-		multiply(it->multiplier,factor);
+		if(ret)
+			multiply(it->multiplier,factor);
 		return ret;
 		}
 
