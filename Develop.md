@@ -66,6 +66,10 @@ On top of the merges:
    errors. For example, `distribute` on the product `a*b` of two Python expressions then no longer
    reports an index which occurs three times.
 
+6. **`repeat=True` finishes one term before going to the next** (`Algorithm::apply_until_stable`), only for
+   `substitute`. Main script 1.20 s -> 1.10 s, `action3a` 16.7 s -> 13.7 s. See "Repeated tests of the
+   same terms" below. Tests: `tests/substitute.cdb` test135.
+
 The user's `prop_enhacements` (type-grouped property dictionary, Python property dictionary) is
 **not** included: once the caches are in it adds no speed (3.43 s against 3.39 s), and it changes
 which property wins when several match the same object (declaration order on `master`; by type,
@@ -121,12 +125,15 @@ at a time:
 | the two merges | 9.36 s | 9.87 s | 2.04 s |
 | + single-symbol matching | 7.24 s | 7.87 s | 1.71 s |
 | + clearing the comparator later | 6.82 s | 7.35 s | 1.61 s |
-| **+ cheaper index classification** | **6.05 s** | **6.47 s** | **1.46 s** |
+| + cheaper index classification | 6.05 s | 6.47 s | 1.46 s |
+| **+ finishing terms one by one** | **5.11 s** | **5.43 s** | not measured |
 
-| Script | `master` (1 run) | with all of the above |
-|---|---|---|
-| `action2` | 38.9 s | 3.5 s |
-| `action3a` | 170 s | 15.8 s |
+(Last row: measured later, 3 runs at a time, when the row above it gave 6.09 s and 6.45 s.)
+
+| Script | `master` (1 run) | up to index classification | finishing terms one by one |
+|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
@@ -179,6 +186,47 @@ Peak RSS of the main script (median of 5): `master` 154.0 MB, `Lazy_Ex` only 154
   only 65 KB and lose the immediate "no such property" answer.
 - The cast cache has 17942 entries over 611 property objects (at most 61 each), so it is bounded by
   about 1 KB per declared property.
+
+## Repeated tests of the same terms (`repeat=True`)
+
+`repeat` traversed the whole expression until a pass changed nothing, so every term which was already
+done got tested against all rules again. Counted in a scratch build (exactly the same term, already
+tested without a match in the same call):
+
+| Script | terms tested | of which repeated | part of the time in `substitute` |
+|---|---|---|---|
+| `action3a` | 104900 | 49% | 40% |
+| `big3` | 27900 | 45% | 39% |
+| `action2` | 33900 | 41% | 28% |
+| main script | 4000 | 35% | 27% |
+
+`Algorithm::apply_until_stable` now applies the rules to one term until it is stable, then goes to the
+next, and to the sum itself last. Only for algorithms which declare `terms_are_independent()`, at the moment
+only `substitute`. Medians, 3 runs at a time (`action3a`: 1 run), output identical to `master`:
+
+| Script | before | after |
+|---|---|---|
+| `action2` | 3.71 s | 3.22 s (-13%) |
+| `big2` | 6.09 s | 5.11 s (-16%) |
+| `big3` | 6.45 s | 5.43 s (-16%) |
+| `action3a` | 16.71 s | 13.72 s (-18%) |
+| main script | 1.20 s | 1.10 s (-8%) |
+
+With one term which needs 40 rewrites in a sum of 4000, `substitute` goes from 0.61 s to 0.016 s.
+
+- **Changes behaviour** for rules with a sum on the left which match a halfway stage: `A + B` with
+  `{A -> C, C -> D, C+B -> X, D+B -> Y}` gives `Y`, and `X` on `master`. Tests: test135 (only this case
+  fails on `master`). Also, rules which never finish on a term by itself (`A -> C, C -> A`) are no longer
+  stopped by a rule for the sum which happens to match in between. Accepted by the user.
+- Alternative which was tried: keep the passes, but remember the addresses of the finished terms and skip those.
+  Equally fast, and always the same result as `master`. Not chosen because of the bookkeeping (stored
+  node addresses have to stay valid), and because finishing term by term fits better with a later per-term
+  "Simplify" or with parallel processing.
+- Only helps if the top node is a sum, not for the sides of an equation or the elements of a list.
+- Other algorithms (`distribute`, `canonicalise`, ...) spend hardly any time on terms they had already
+  finished with, so a combined "Simplify" would gain little from avoiding repeated tests.
+- This needed a fix in `apply_deep`: when the node it was asked to act on got replaced by zero, the zero
+  was propagated beyond that node.
 
 ## Candidates for further squeezing (not done; estimates)
 
