@@ -140,6 +140,14 @@ Algorithm::result_t Algorithm::apply_generic(Ex::iterator& it, bool deep, bool r
 		++next;
 		//		if(tr.is_valid(next))
 		//			std::cerr << "next = " << *next->name << std::endl;
+		if(deep && depth==0 && repeat && terms_are_independent()) {
+			bool work_is_topnode=(enter==it);
+			if(apply_until_stable(enter))
+				ret=result_t::l_applied;
+			if(work_is_topnode)
+				it=enter;
+			break;
+			}
 		do {
 			//			std::cout << "apply at " << *enter->name << std::endl;
 			bool work_is_topnode=(enter==it);
@@ -191,6 +199,45 @@ Algorithm::result_t Algorithm::apply_generic(Ex::iterator& it, bool deep, bool r
 	//		}
 
 	return ret;
+	}
+
+bool Algorithm::apply_until_stable(Ex::iterator& it)
+	{
+	bool any=false;
+	for(;;) {
+		if(*it->name!="\\sum") {
+			if(apply_deep(it)!=result_t::l_applied) return any;
+			any=true;
+			if(it->is_zero()) return any;
+			continue;
+			}
+
+		bool changed=false;
+		sibling_iterator term=tr.begin(it);
+		while(term!=tr.end(it)) {
+			sibling_iterator next=term;
+			++next;
+			iterator work=term;
+			if(apply_until_stable(work)) changed=true;
+			term=next;
+			}
+		if(changed) {
+			any=true;
+			cleanup_dispatch(kernel, tr, it);
+			}
+		if(it->is_zero()) return any;
+
+		// All terms are done, what remains is the sum itself. If that changes, or
+		// terms get combined, there can be new terms, so start again.
+		if((!traverse_ldots && tr.is_hidden(it)) || !can_apply(it)) return any;
+		result_t res=apply(it);
+		if(res!=result_t::l_applied && res!=result_t::l_applied_no_new_dummies) return any;
+		any=true;
+		if(res==result_t::l_applied)
+			rename_replacement_dummies(it, true);
+		cleanup_dispatch(kernel, tr, it);
+		if(it->is_zero()) return any;
+		}
 	}
 
 Algorithm::result_t Algorithm::apply_once(Ex::iterator& it)
@@ -276,6 +323,9 @@ Algorithm::result_t Algorithm::apply_deep(Ex::iterator& it)
 					rename_replacement_dummies(work, true);
 					}
 				deepest_action=tr.depth(work);
+				// The top node may have been replaced; do not let zeroes propagate beyond it.
+				if(work_is_topnode)
+					it=work;
 				// If we got a zero at 'work', we need to propagate this up the tree and
 				// then restart our post-order traversal such that everything that has
 				// been removed from the tree by this zero will no longer be considered.
@@ -293,11 +343,6 @@ Algorithm::result_t Algorithm::apply_deep(Ex::iterator& it)
 					next=moved_next;
 					}
 
-				// The 'work' iterator can now point to a new node. If we were acting at the
-				// top node, we need to propagate the change in 'work' to 'it' so the caller
-				// knows where the new top node is.
-				if(work_is_topnode)
-					it=work;
 				}
 			// The algorithm may have replaced the 'work' node, so instead of walking from
 			// there, we continue at the node which was next in line before we called 'apply'.

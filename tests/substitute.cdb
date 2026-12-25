@@ -695,3 +695,37 @@ def test134():
     print("Test 134 passed")
 
 test134()
+
+# With 'repeat', rules are applied to a term until nothing changes
+# before going to the next term, and to the sum after all of its terms.
+def test135():
+    __cdbkernel__=create_scope()
+    {m,n,p,q,r,s}::Indices(vector).
+    def apply(ex, rl):
+        res:= @(ex).
+        return substitute(res, rl, repeat=True)
+    assert(apply($A + B$, ${A -> C, C -> D, C+B -> X, D+B -> Y}$)==$Y$)
+    assert(apply($A + B + C$, ${A+B -> D, D+C -> E}$)==$E$)
+    assert(apply($A + B + C$, ${C -> G, A+G -> H, H+B -> K}$)==$K$)
+    print("Test 135a passed")
+    # Terms which turn into sums, and sums inside other objects.
+    assert(apply($A + D$, ${A -> B + C, B -> D, C -> 2 D}$)==$4 D$)
+    assert(apply($A (B + C) + D$, ${B -> X + Y, X -> Z}$)==$A (Z + Y + C) + D$)
+    assert(apply($\sin(A + B) + A$, ${A -> C, C -> D, D+B -> X}$)==$\sin(X) + D$)
+    print("Test 135b passed")
+    # Terms which vanish.
+    assert(apply($A + B$, ${A -> 0}$)==$B$)
+    assert(apply($A + B$, ${B -> 0}$)==$A$)
+    assert(apply($A + B$, ${A -> 0, B -> 0}$)==0)
+    assert(apply($A + B + C$, ${A -> 0, B -> 0, C -> D, D -> E F}$)==$E F$)
+    assert(apply($A B + C + D$, ${A -> 0, D -> E, E -> F}$)==$C + F$)
+    print("Test 135c passed")
+    # Dummy indices.
+    ex:= A_{m} A_{m} + D.
+    substitute(ex, ${A_{m} -> C_{m n} E_{n}, D -> A_{m} A_{m}}$, repeat=True)
+    tst:= 2 C_{m n} E_{n} C_{m p} E_{p} - @(ex);
+    rename_dummies(tst)
+    assert(tst==0)
+    print("Test 135d passed")
+
+test135()

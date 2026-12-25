@@ -161,6 +161,11 @@ namespace cadabra {
 			virtual bool can_apply(iterator)=0;
 			virtual result_t apply(iterator&)=0;
 
+			/// Override this to return true if the algorithm, when it acts inside a term of a
+			/// sum, neither looks at nor changes the other terms, and 'apply' cleans up the
+			/// node which it changed. The 'repeat' option then uses 'apply_until_stable'.
+			virtual bool terms_are_independent() const { return false; }
+
 			// Index stuff
 			// int      index_parity(iterator) const;
 			// static bool less_without_numbers(nset_t::iterator, nset_t::iterator);
@@ -225,6 +230,13 @@ namespace cadabra {
 			// Single or deep-scan apply operations. Do not call directly.
 			result_t apply_once(Ex::iterator& it);
 			result_t apply_deep(Ex::iterator& it);
+
+			/// Apply to the given node and everything below it until nothing changes
+			/// anymore. If the node is a sum, this is done for each term before going to
+			/// the next one, so that terms which are done do not get tested again because
+			/// another term changed; the sum itself comes after its terms. Returns whether
+			/// anything changed. Only for algorithms with independent terms, see below.
+			bool     apply_until_stable(Ex::iterator& it);
 
 			/// Given a node with zero multiplier, propagate this zero
 			/// upwards in the tree.  Changes the iterator so that it points

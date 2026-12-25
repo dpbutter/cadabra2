@@ -35,6 +35,8 @@ namespace cadabra {
 
 			virtual result_t apply(iterator&);
 
+			virtual bool     terms_are_independent() const override { return true; }
+
 			Ex_comparator comparator;
 
 			/// Return the number of substitution rules which have been
