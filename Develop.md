@@ -149,15 +149,17 @@ at a time:
 | + cheaper index classification | 6.05 s | 6.47 s | 1.46 s |
 | + finishing terms one by one | 5.11 s | 5.43 s | not measured |
 | + quick check of the indices | 4.58 s | 4.62 s | not measured |
-| **+ replacement map, `name{#}`** | **4.22 s** | **4.13 s** | not measured |
+| + replacement map, `name{#}` | 4.22 s | 4.13 s | not measured |
+| + finishing the children of any node first | 4.21 s | 4.15 s | not measured |
+| **+ names for the multipliers 0, 1 and -1** | **3.87 s** | **3.79 s** | not measured |
 
-(Last three rows: measured later, 3 runs at a time, each against the row above it, which then gave 6.09 s and
-6.45 s, 5.23 s and 5.55 s, and 4.58 s and 4.60 s.)
+(Last five rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
+6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, and 4.19 s and 4.16 s.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` |
-|---|---|---|---|---|---|
-| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1 |
+|---|---|---|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.2 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
