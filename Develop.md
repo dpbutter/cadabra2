@@ -129,7 +129,16 @@ On top of the merges:
     | 64 | 27-29% | -2% | -3% | -2% |
 
     Covered by `tests/properties.cdb` test03-06b, which change properties between lookups.
-17. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+17. **Fewer copies in xperm** (`core/modules/xperm_new.cc`), which took 9-12% of the run, 45% of that in
+    `malloc`/`free`. `big2` and `action3a` -4%, `action2` and `big3` -2%, main script -1%.
+    - The candidates in `double_coset_rep` (`alphastruct`) are moved instead of copied when their vector grows, and
+      allocate once instead of four times.
+    - `one_schreier_orbit` no longer copies every permutation to look up one point in it (most of the gain).
+
+    Checked by running the old and the new xperm on a million random problems (slot symmetries, dummies, repeated
+    indices): same results. Also tried: one block of memory per call for all lists of `double_coset_rep`,
+    `schreier_vector` and `F1`. This gave 0-2% more for about 80 changed lines, so it was left out.
+18. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
     rule was applied wrongly (also on `master`):
     - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
       (`tests/substitute.cdb` test136, there test135);
@@ -201,17 +210,18 @@ at a time:
 | + fewer copies of indices | 3.44 s | 3.44 s | not measured |
 | + cheaper copies of trees | 3.35 s | 3.35 s | not measured |
 | + comparing factors before `SelfAntiCommuting` | 3.21 s | 3.26 s | not measured |
-| **+ direct-mapped cache for properties** | **3.00 s** | **3.07 s** | not measured |
+| + direct-mapped cache for properties | 3.00 s | 3.07 s | not measured |
+| **+ fewer copies in xperm** | **2.85 s** | **2.99 s** | not measured |
 
-(Last ten rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
+(Last eleven rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
 6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, 4.19 s and 4.16 s,
 3.84 s and 3.81 s, 3.77 s and 3.67 s, 3.45 s both,
-3.38 s and 3.41 s, and 3.14 s and 3.22 s.)
+3.38 s and 3.41 s, 3.14 s and 3.22 s, and 2.98 s and 3.06 s.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions | fewer copies of indices | cheaper copies of trees | comparing factors before `SelfAntiCommuting` | direct-mapped cache for properties |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s | 2.0 s | 2.0 s | 1.9 s | 1.8 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s | 8.4 s | 8.2 s | 8.0 s | 7.6 s |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions | fewer copies of indices | cheaper copies of trees | comparing factors before `SelfAntiCommuting` | direct-mapped cache for properties | fewer copies in xperm |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s | 2.0 s | 2.0 s | 1.9 s | 1.8 s | 1.8 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s | 8.4 s | 8.2 s | 8.0 s | 7.6 s | 7.3 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
