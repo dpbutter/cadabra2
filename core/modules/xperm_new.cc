@@ -801,7 +801,7 @@ void one_schreier_orbit(int point, int *GS, int m, int n,
 	int np;    /* Index of current element in the orbit */
 	int gamma; /* Current element in the orbit */
 	int mp;    /* Index of current permutation in GS */
-	int *perm= (int*)malloc(n*sizeof(int));
+	int *perm; /* Current permutation in GS */
 	int newgamma;
 
 	/* Initialize schreier with zeros if required */
@@ -818,7 +818,7 @@ void one_schreier_orbit(int point, int *GS, int m, int n,
 	while(np < *ol) {
 		gamma = orbit[np];
 		for(mp=0; mp<m; mp++) {
-			copy_list(GS+mp*n, perm, n);
+			perm = GS+mp*n;
 			newgamma = onpoints(gamma, perm, n);
 			if (position(newgamma, orbit, *ol));
 			else {
@@ -832,8 +832,6 @@ void one_schreier_orbit(int point, int *GS, int m, int n,
 			}
 		np++;
 		}
-	/* Free allocated memory */
-	free(perm);
 
 	}
 
