@@ -1003,8 +1003,17 @@ namespace cadabra {
 	      Ex::iterator conditions)
 		{
 
-		replacement_map_t         new_backup_replacements(replacement_map);
+		replacement_map_t         backup_replacements(replacement_map);
 		subtree_replacement_map_t backup_subtree_replacements(subtree_replacement_map);
+
+		// Undo what a failed attempt has added. Matching only ever adds entries, so if
+		// the size is the same (which it nearly always is) there is nothing to do.
+		auto restore_replacements = [&]() {
+			if(replacement_map.size()!=backup_replacements.size())
+				replacement_map=backup_replacements;
+			if(subtree_replacement_map.size()!=backup_subtree_replacements.size())
+				subtree_replacement_map=backup_subtree_replacements;
+			};
 
 		// 'Start' iterates over all factors, trying to find 'tofind'. It may happen that the
 		// first match is such that the entire subproduct matches, but it may be that we have
@@ -1051,8 +1060,7 @@ namespace cadabra {
 						DEBUGLN(std::cerr << "--- done can move ---" << sign << std::endl; );
 						}
 					if(sign==0) { // object found, but we cannot move it in the right order
-						replacement_map=new_backup_replacements;
-						subtree_replacement_map=backup_subtree_replacements;
+						restore_replacements();
 						}
 					else {
 						factor_locations.push_back(start);
@@ -1068,8 +1076,7 @@ namespace cadabra {
 								//						txtout << tofind.node << "found factor useless " << start.node << std::endl;
 								factor_locations.pop_back();
 								factor_moving_signs.pop_back();
-								replacement_map=new_backup_replacements;
-								subtree_replacement_map=backup_subtree_replacements;
+								restore_replacements();
 								}
 							}
 						else {
@@ -1082,16 +1089,14 @@ namespace cadabra {
 							else {
 								factor_locations.pop_back();
 								factor_moving_signs.pop_back();
-								replacement_map=new_backup_replacements;
-								subtree_replacement_map=backup_subtree_replacements;
+								restore_replacements();
 								}
 							}
 						}
 					}
 				else {
 					//				txtout << tofind.node << "does not match" << std::endl;
-					replacement_map=new_backup_replacements;
-					subtree_replacement_map=backup_subtree_replacements;
+					restore_replacements();
 					}
 				}
 			++start;
@@ -1107,6 +1112,15 @@ namespace cadabra {
 		{
 		replacement_map_t         backup_replacements(replacement_map);
 		subtree_replacement_map_t backup_subtree_replacements(subtree_replacement_map);
+
+		// Undo what a failed attempt has added. Matching only ever adds entries, so if
+		// the size is the same (which it nearly always is) there is nothing to do.
+		auto restore_replacements = [&]() {
+			if(replacement_map.size()!=backup_replacements.size())
+				replacement_map=backup_replacements;
+			if(subtree_replacement_map.size()!=backup_subtree_replacements.size())
+				subtree_replacement_map=backup_subtree_replacements;
+			};
 
 		// 'Start' iterates over all terms, trying to find 'tofind'. It may happen that the
 		// first match is such that the entire sub-sum matches, but it may be that we have
@@ -1135,8 +1149,7 @@ namespace cadabra {
 						}
 					auto this_ratio = (*tofind->multiplier)/(*start->multiplier);
 					if(this_ratio!=term_ratio) {
-						replacement_map=backup_replacements;
-						subtree_replacement_map=backup_subtree_replacements;
+						restore_replacements();
 						}
 					else {
 						factor_locations.push_back(start);
@@ -1148,8 +1161,7 @@ namespace cadabra {
 							if(res==match_t::subtree_match) return res;
 							else {
 								factor_locations.pop_back();
-								replacement_map=backup_replacements;
-								subtree_replacement_map=backup_subtree_replacements;
+								restore_replacements();
 								}
 							}
 						else {
@@ -1161,16 +1173,14 @@ namespace cadabra {
 								}
 							else {
 								factor_locations.pop_back();
-								replacement_map=backup_replacements;
-								subtree_replacement_map=backup_subtree_replacements;
+								restore_replacements();
 								}
 							}
 						}
 					}
 				else {
 					//				txtout << tofind.node << "does not match" << std::endl;
-					replacement_map=backup_replacements;
-					subtree_replacement_map=backup_subtree_replacements;
+					restore_replacements();
 					}
 				}
 			++start;

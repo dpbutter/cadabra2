@@ -1,6 +1,9 @@
 
 #pragma once
 
+#include <functional>
+#include <boost/container/flat_map.hpp>
+
 #include "Storage.hh"
 #include "Props.hh"
 #include "properties/Indices.hh"
@@ -42,10 +45,23 @@ namespace cadabra {
 				return ret;
 			}
 
-			// Comparison routine used for Lazy_Ex replacement map
+			// Comparison routine used for maps of which the order matters.
 			class less {
 				public:
 					bool operator()(const Lazy_Ex& first, const Lazy_Ex& second) const;		
+			};
+
+			// Comparison routine used for the replacement map. Faster than the above, as
+			// it orders by the address of the name (names are unique) instead of its text,
+			// but this also means that the order differs from run to run.
+			class less_by_address {
+				public:
+					bool operator()(const Lazy_Ex& first, const Lazy_Ex& second) const
+						{
+						const std::string *n1=&(*first.it->name), *n2=&(*second.it->name);
+						if(n1!=n2) return std::less<const std::string *>()(n1, n2);
+						return less()(first, second);
+						}
 			};
 
 	};
@@ -333,8 +349,10 @@ namespace cadabra {
 
 			bool    satisfies_conditions(Ex::iterator conditions, std::string& error);
 
-			/// Map for the replacement of nodes (indices, patterns).
-			typedef std::map<Lazy_Ex, Lazy_Ex, Lazy_Ex::less>                  replacement_map_t;
+			/// Map for the replacement of nodes (indices, patterns). Nearly always empty or very
+			/// small, but copied and cleared very often, hence a flat_map. Do not rely on the
+			/// order of the entries, and do not keep iterators when inserting.
+			typedef boost::container::flat_map<Lazy_Ex, Lazy_Ex, Lazy_Ex::less_by_address> replacement_map_t;
 			replacement_map_t                                              replacement_map;
 
 			/// Map for the replacement of entire subtrees (object patterns).
@@ -342,8 +360,8 @@ namespace cadabra {
 			subtree_replacement_map_t                                      subtree_replacement_map;
 
 			/// Map for matching of index names to index values. Note: this is in the opposite order
-			/// from replacement_map!
-			replacement_map_t                                              index_value_map;
+			/// from replacement_map! The order matters: `evaluate` uses the first match.
+			std::map<Lazy_Ex, Lazy_Ex, Lazy_Ex::less>                      index_value_map;
 
 			/// Information to keep track of where individual factors/terms
 			/// in a sub-product/sub-sum were found, and (for sub-products)

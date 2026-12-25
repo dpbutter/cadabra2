@@ -696,6 +696,30 @@ def test134():
 
 test134()
 
+# When matching fails halfway through a product or sum, what had been matched to the
+# indices and patterns up to there has to be forgotten before trying the next factor or term.
+def test134b():
+    __cdbkernel__=create_scope()
+    {m,n,p,q,r,s,t,u}::Indices(vector).
+    def apply(ex, rl):
+        res:= @(ex).
+        return substitute(res, rl)
+    # Fails inside the first factor, after matching some of its indices.
+    assert(apply($A_{p q r} A_{p s s}$, $A_{m n n} -> B_{m}$)==$A_{p q r} B_{p}$)
+    # The first factor matches, but then the second one cannot be found.
+    assert(apply($A_{p q} A_{r s} B_{s}$, $A_{m n} B_{n} -> C_{m}$)==$A_{p q} C_{r}$)
+    assert(apply($A_{p q} A_{q r} B_{r s} D_{s}$, $A_{m n} B_{n p} D_{p} -> C_{m}$)==$A_{p q} C_{q}$)
+    print("Test 134b1 passed")
+    # Patterns for complete objects.
+    assert(apply($f(x) f(y) g(y)$, $f(A??) g(A??) -> h(A??)$)==$f(x) h(y)$)
+    assert(apply($f(x) + f(y) + g(y)$, $f(A??) + g(A??) -> h(A??)$)==$f(x) + h(y)$)
+    print("Test 134b2 passed")
+    # Conditions which only the second possibility satisfies.
+    assert(apply($A_{1} A_{3} B$, $A_{m?} B | m? > 2 -> C_{m?}$)==$A_{1} C_{3}$)
+    print("Test 134b3 passed")
+
+test134b()
+
 # With 'repeat', rules are applied to a term until nothing changes
 # before going to the next term, and to the sum after all of its terms.
 def test135():
