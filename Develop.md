@@ -96,7 +96,20 @@ On top of the merges:
 
     The entries and their order stay the same: compared on 10800 random cases, half of them with inconsistent
     indices. Covered by the existing tests.
-13. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+13. **Cheaper copies of trees** (`core/tree.hh`), in three commits; together `action2`, `big2` and `big3` -3%,
+    `action3a` -4%, main script -1%. On `master`, which makes many more copies: main script and `action2` -12%
+    (the first two commits alone -4% and -5%).
+    - Fix: after a move assignment from an empty tree, the feet node still pointed to the head of the other tree, so
+      that the next `set_head` wrote to freed memory. `Ex::operator=` gets there through `std::swap`. Shown with
+      AddressSanitizer and a `tree<int>`; not known to happen in a calculation.
+    - Copying a node no longer makes its top node twice (it was made, and then replaced by a second copy).
+    - The head and feet nodes are members of the tree instead of being allocated. `swap(tree&)` relinks the nodes, so a
+      saved `end()` now stays with its tree object (nothing in `core` relies on that).
+
+    No test of its own in the repository; `swap`, moves and copies, also with empty trees, were tested separately
+    with AddressSanitizer. The branches for the node map change `tree.hh` too, so expect conflicts there
+    (mostly `head->` against `head.`).
+14. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
     rule was applied wrongly (also on `master`):
     - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
       (`tests/substitute.cdb` test136, there test135);
@@ -165,16 +178,17 @@ at a time:
 | + finishing the children of any node first | 4.21 s | 4.15 s | not measured |
 | + names for the multipliers 0, 1 and -1 | 3.87 s | 3.79 s | not measured |
 | + index positions in one go | 3.76 s | 3.67 s | not measured |
-| **+ fewer copies of indices** | **3.44 s** | **3.44 s** | not measured |
+| + fewer copies of indices | 3.44 s | 3.44 s | not measured |
+| **+ cheaper copies of trees** | **3.35 s** | **3.35 s** | not measured |
 
-(Last seven rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
+(Last eight rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
 6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, 4.19 s and 4.16 s,
-3.84 s and 3.81 s, and 3.77 s and 3.67 s.)
+3.84 s and 3.81 s, 3.77 s and 3.67 s, and 3.45 s both.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions | fewer copies of indices |
-|---|---|---|---|---|---|---|---|
-| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s | 2.0 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s | 8.4 s |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions | fewer copies of indices | cheaper copies of trees |
+|---|---|---|---|---|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s | 2.0 s | 2.0 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s | 8.4 s | 8.2 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
