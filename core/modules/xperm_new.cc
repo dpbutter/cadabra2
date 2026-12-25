@@ -49,6 +49,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <memory>
 #include <vector>
 #include "xperm_new.h"
 #include <iostream>
@@ -1775,8 +1776,8 @@ void SGSD(int *vds, int vdsl, int *dummies, int dl, int *mQ,
 class alphastruct {
 	public:
 		alphastruct();
-		alphastruct(const alphastruct&);
-		~alphastruct();
+		/* Move only, so that a growing vector does not copy the lists */
+		alphastruct(alphastruct&&) = default;
 
 		void init(int n);
 
@@ -1788,45 +1789,23 @@ class alphastruct {
 		int *d;
 		int *o;
 
-		int nn;
+	private:
+		std::unique_ptr<int[]> data; /* L, s, d and o, one after the other */
 	};
 
 alphastruct::alphastruct()
-	: L(0), Ll(0), s(0), d(0), o(0), nn(0)
+	: L(0), Ll(0), s(0), d(0), o(0)
 	{
 	}
-
-alphastruct::alphastruct(const alphastruct& other)
-	{
-	init(other.nn);
-	for(int i=0; i<nn; ++i) {
-		L[i]=other.L[i];
-		s[i]=other.s[i];
-		d[i]=other.d[i];
-		o[i]=other.o[i];
-		}
-	Ll=other.Ll;
-	}
-
 
 void alphastruct::init(int n)
 	{
-	L = new int[n];
-	s = new int[n];
-	d = new int[n];
-	o = new int[n];
-	nn=n;
+	data.reset(new int[4*n]);
+	L = data.get();
+	s = L+n;
+	d = s+n;
+	o = d+n;
 	}
-
-alphastruct::~alphastruct()
-	{
-	if(L) delete [] L;
-	if(s) delete [] s;
-	if(d) delete [] d;
-	if(o) delete [] o;
-	nn=0;
-	}
-
 
 void TAB(std::vector<alphastruct>& ALPHA, int *L, int Ll, int *s1, int *d1, int n)
 	{
