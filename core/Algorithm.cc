@@ -350,7 +350,7 @@ Algorithm::result_t Algorithm::apply_deep(Ex::iterator& it)
 				// If we got a zero at 'work', we need to propagate this up the tree and
 				// then restart our post-order traversal such that everything that has
 				// been removed from the tree by this zero will no longer be considered.
-				if(*work->multiplier==0) {
+				if(work->multiplier==rat_zero) {
 #ifdef DEBUG
 					std::cerr << "propagate zero up the tree" << std::endl;
 					tr.print_recursive_treeform(std::cerr, it);
@@ -387,7 +387,7 @@ Algorithm::result_t Algorithm::apply_deep(Ex::iterator& it)
 
 void Algorithm::propagate_zeroes(post_order_iterator& it, const iterator& topnode)
 	{
-	assert(*it->multiplier==0);
+	assert(it->multiplier==rat_zero);
 	if(it==topnode) return;
 	if(tr.is_head(it)) return;
 	
@@ -481,7 +481,7 @@ void Algorithm::propagate_zeroes(post_order_iterator& it, const iterator& topnod
 void Algorithm::pushup_multiplier(iterator it)
 	{
 	if(!tr.is_valid(it)) return;
-	if(*it->multiplier!=1) {
+	if(it->multiplier!=rat_one) {
 		if(*it->name=="\\sum") {
 			//			txtout << "SUM" << std::endl;
 			sibling_iterator sib=tr.begin(it);
@@ -617,7 +617,7 @@ bool Algorithm::check_consistency(iterator it) const
 			throw InterruptionException("check_consistency");
 
 		if(*it->name=="\\sum") {
-			if(*it->multiplier!=1)
+			if(it->multiplier!=rat_one)
 				throw ConsistencyException("Found \\sum node with non-unit multiplier.");
 			else if(Ex::number_of_children(it)<2)
 				throw ConsistencyException("Found a \\sum node with 0 or 1 child nodes.");
@@ -665,7 +665,7 @@ bool Algorithm::check_consistency(iterator it) const
 					if(ch->fl.bracket!=firstbracket)
 						throw ConsistencyException("Found \\prod node with different brackets on its children.");
 					}
-				if(*ch->multiplier!=1) {
+				if(ch->multiplier!=rat_one) {
 					throw ConsistencyException("Found \\prod child with non-unit multiplier.");
 					//					debugout << "node name " << *ch->name << ", multiplier " << *ch->multiplier << std::endl;
 					//					inconsistent=true;

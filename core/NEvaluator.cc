@@ -308,7 +308,7 @@ void NEvaluator::set_variable(const Ex& var, const NTensor& val)
 	// Ensure that we only store one entry in variable_values for
 	// every variable.
 
-	if(*var.begin()->multiplier != 1)
+	if(var.begin()->multiplier!=rat_one)
 		throw ConsistencyException("NEvaluator::set_variable: variables should not have multipliers.");
 	
 	auto it = variable_values_locs.find(var);

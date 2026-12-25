@@ -161,7 +161,7 @@ Ex::iterator evaluate::handle_sum(iterator it)
 		sibling_iterator nxt=sib;
 		++nxt;
 
-		if(*sib->multiplier==0) { // zero terms can be removed
+		if(sib->multiplier==rat_zero) { // zero terms can be removed
 			tr.erase(sib);
 			}
 		else if(is_component(sib)==false) {
@@ -1233,7 +1233,7 @@ Ex::iterator evaluate::handle_prod(iterator it)
 		sibling_iterator nxt=sib;
 		++nxt;
 
-		if(*sib->multiplier==0) { // zero factors make the entire product zero.
+		if(sib->multiplier==rat_zero) { // zero factors make the entire product zero.
 			node_zero(it);
 			return it;
 			}

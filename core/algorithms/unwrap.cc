@@ -312,7 +312,7 @@ Algorithm::result_t unwrap::apply(iterator& it)
 	if(all_arguments_moved_out && is_accent) {
 		zero(it->multiplier);
 		}
-	else if(*it->multiplier!=0) {
+	else if(it->multiplier!=rat_zero) {
 		if(tr.number_of_children(it)==1) { // nothing was moved out
 			tr.flatten(it);
 			it=tr.erase(it);

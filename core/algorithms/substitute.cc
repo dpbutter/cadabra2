@@ -57,7 +57,7 @@ substitute::substitute(const Kernel& k, Ex& tr, Ex& args_, bool partial)
 				}
 
 			try {
-				if(*lhs->multiplier!=1) {
+				if(lhs->multiplier!=rat_one) {
 					throw ArgumentException("substitute: No numerical pre-factors allowed on lhs of replacement rule.");
 					}
 				// test validity of lhs and rhs

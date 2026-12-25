@@ -87,13 +87,13 @@ Algorithm::result_t expand_power::apply(iterator& it)
 				auto nxt=sib;
 				++nxt;
 				auto newpow = tr.wrap(sib, str_node("\\pow"));
-				tr.append_child(newpow, str_node("1"))->multiplier = rat_set.insert(-1).first;
+				tr.append_child(newpow, str_node("1"))->multiplier = rat_minus_one;
 				sib=nxt;
 				}
 			}
 		else {
 			auto newpow = tr.wrap(it, str_node("\\pow"));
-			tr.append_child(newpow, str_node("1"))->multiplier = rat_set.insert(-1).first;
+			tr.append_child(newpow, str_node("1"))->multiplier = rat_minus_one;
 			}
 		}
 

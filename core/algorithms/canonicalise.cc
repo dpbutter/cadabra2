@@ -501,7 +501,7 @@ Algorithm::result_t canonicalise::apply(iterator& it)
 	//		return result_t::l_no_action;
 	//		}
 
-	if(*it->multiplier!=0) {
+	if(it->multiplier!=rat_zero) {
 		// Fill data for the xperm routines.
 		int *gs=0;
 

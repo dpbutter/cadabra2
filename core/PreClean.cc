@@ -147,11 +147,11 @@ namespace cadabra {
 		Ex::sibling_iterator sit=tr.begin(it);
 
 		// Make sure that all terms have the right sign, and zeroes are removed.
-		if(*sit->multiplier==0) sit=tr.erase(sit);
+		if(sit->multiplier==rat_zero) sit=tr.erase(sit);
 		else                    ++sit;
 
 		while(sit!=tr.end(it)) {
-			if(*sit->multiplier==0)
+			if(sit->multiplier==rat_zero)
 				sit=tr.erase(sit);
 			else {
 				flip_sign(sit->multiplier);

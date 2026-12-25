@@ -323,7 +323,7 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 		// content. Then consider all other terms in turn, and check
 		// that their free index content matches.
 		while(sit!=it.end()) {
-			if(*sit->multiplier!=0) { // A zero term is always ok.
+			if(sit->multiplier!=rat_zero) { // A zero term is always ok.
 				// Classify the indices of this term in the sum.
 				index_map_t term_free, term_dummy;
 				classify_indices(sit, term_free, term_dummy);
@@ -553,7 +553,7 @@ bool IndexClassifier::surely_consistent(Ex::iterator it, name_list_t& ind_free, 
 	if(*it->name=="\\sum" || *it->name=="\\equals") {
 		bool is_first_term=true;
 		for(Ex::sibling_iterator sit=it.begin(); sit!=it.end(); ++sit) {
-			if(*sit->multiplier==0) continue;
+			if(sit->multiplier==rat_zero) continue;
 			name_list_t term_free, term_dummy;
 			if(!surely_consistent(sit, term_free, &term_dummy)) return false;
 			if(is_first_term) {

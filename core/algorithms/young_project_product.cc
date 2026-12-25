@@ -81,7 +81,7 @@ Algorithm::result_t young_project_product::apply(iterator& it)
 					canonicalise can(kernel, work);
 					//						 txtout << *workit->name << " " << *put->name << std::endl;
 					can.apply_generic(workit, true, false, 0);
-					if(*work.begin()->multiplier!=0) {
+					if(work.begin()->multiplier!=rat_zero) {
 						// The upcoming move wants to see a sum, even if there is only one term
 						if(*work.begin()->name!="\\sum")
 							work.wrap(work.begin(), str_node("\\sum"));

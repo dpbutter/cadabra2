@@ -248,7 +248,7 @@ cadabra::Ex sympy::SympyBridge::convert(pybind11::handle obj)
 			{ "<class 'sympy.core.numbers.NegativeInfinity'>",          [](pybind11::handle node)
 					{
 					Ex neginf("\\infty");
-					multiply(neginf.begin()->multiplier, -1);
+					flip_sign(neginf.begin()->multiplier);
 					return neginf;
 					}
 			},

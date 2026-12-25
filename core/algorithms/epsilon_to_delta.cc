@@ -87,13 +87,13 @@ Algorithm::result_t epsilon_to_delta::apply(iterator& st)
 		reduce_delta rg(kernel, tr);
 		if(rg.can_apply(gend))
 			rg.apply(gend);
-		if(*gend->multiplier==0) {
+		if(gend->multiplier==rat_zero) {
 			zero(st->multiplier);
 			return result_t::l_applied;
 			}
 		}
 
-	if(*gend->multiplier!=1) {
+	if(gend->multiplier!=rat_one) {
 		//		std::cerr << "B3:" << *st->multiplier << std::endl;
 		//		std::cerr << "B3:" << *gend->multiplier << std::endl;
 		multiply(tr.parent(gend)->multiplier, *gend->multiplier);

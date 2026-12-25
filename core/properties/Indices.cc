@@ -40,7 +40,7 @@ bool Indices::parse(Kernel& kernel, std::shared_ptr<Ex> ex, keyval_t& keyvals)
 	keyval_t::const_iterator ki=keyvals.begin();
 	while(ki!=keyvals.end()) {
 		if(ki->first=="name") {
-			if(*ki->second.begin()->multiplier!=1) 
+			if(ki->second.begin()->multiplier!=rat_one) 
 				throw std::logic_error("Indices: use quotes to label names when they start with a number.");
 			if(!ki->second.is_string())
 				throw std::logic_error("Indices: label has to be a normal string, not a mathematical expression.");
@@ -52,7 +52,7 @@ bool Indices::parse(Kernel& kernel, std::shared_ptr<Ex> ex, keyval_t& keyvals)
 				}
 			}
 		else if(ki->first=="parent") {
-			if(*ki->second.begin()->multiplier!=1) 
+			if(ki->second.begin()->multiplier!=rat_one) 
 				throw std::logic_error("Indices: use quotes to label names when they start with a number.");
 			if(!ki->second.is_string())
 				throw std::logic_error("Indices: 'parent' has to be a normal string, not a mathematical expression.");

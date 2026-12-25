@@ -169,7 +169,7 @@ Algorithm::result_t integrate_by_parts::handle_term(iterator int_it, iterator& i
 					
 					tr.swap(der_arg, from);
 					tr.swap(fac, der_arg);
-					multiply(it->multiplier, -1);
+					flip_sign(it->multiplier);
 					iterator tmp(fac);
 					cleanup_dispatch(kernel, tr, tmp);
 					return result_t::l_applied;
@@ -196,7 +196,7 @@ Algorithm::result_t integrate_by_parts::handle_term(iterator int_it, iterator& i
 
 					tr.swap(der_arg, from);
 					tr.swap(to, der_arg);
-					multiply(t1prod->multiplier, -1);
+					flip_sign(t1prod->multiplier);
 					iterator tmp(to);
 					cleanup_dispatch(kernel, tr, tmp);
 
@@ -218,7 +218,7 @@ Algorithm::result_t integrate_by_parts::handle_term(iterator int_it, iterator& i
 
 					tr.swap(der_arg, from);
 					tr.swap(der, der_arg);
-					multiply(t2prod->multiplier, -1);
+					flip_sign(t2prod->multiplier);
 					tmp=der;
 					cleanup_dispatch(kernel, tr, tmp);
 

@@ -57,9 +57,9 @@ void collect_terms::remove_zeroed_terms(sibling_iterator from, sibling_iterator 
 	// Remove all terms which have zero multiplier.
 	sibling_iterator one=from;
 	while(one!=to) {
-		if(*one->multiplier==0)
+		if(one->multiplier==rat_zero)
 			one=tr.erase(one);
-		else if(*one->name=="\\sum" && *one->multiplier!=1) {
+		else if(*one->name=="\\sum" && one->multiplier!=rat_one) {
 			sibling_iterator oneit=tr.begin(one);
 			while(oneit!=tr.end(one)) {
 				multiply(oneit->multiplier, *one->multiplier);

@@ -193,7 +193,7 @@ namespace cadabra {
 		if (ex1->size() == 0) {
 			if (ex2->size() != 0) {
 				auto ret = std::make_shared<Ex>(*ex2);
-				multiply(ex2->begin()->multiplier, -1);
+				flip_sign(ex2->begin()->multiplier);
 				auto it = ret->begin();
 				cleanup_dispatch(*get_kernel_from_scope(), *ret, it);
 				return ret;
@@ -206,7 +206,7 @@ namespace cadabra {
 		if (*ret->begin()->name != "\\sum")
 			ret->wrap(ret->begin(), str_node("\\sum"));
 		auto it = ret->append_child(ret->begin(), top2);
-		multiply(it->multiplier, -1);
+		flip_sign(it->multiplier);
 		cleanup_dispatch(*get_kernel_from_scope(), *ret, it);
 
 		it = ret->begin();

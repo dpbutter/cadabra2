@@ -246,7 +246,7 @@ namespace cadabra {
 		{
 		std::string name(*(*it).name);
 		std::string res;
-		if(*it->multiplier!=1)
+		if(it->multiplier!=rat_one)
 			str << *it->multiplier;
 
 		for(unsigned int i=0; i<name.size(); ++i) {

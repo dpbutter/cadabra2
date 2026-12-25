@@ -143,12 +143,12 @@ Algorithm::result_t product_rule::apply(iterator& it)
 			if(*pw2->name=="\\sum") {
 				iterator tmp=rep.append_child(pw2, str_node("1"));
 				tmp->fl.bracket=rep.begin(pw2)->fl.bracket;
-				multiply(tmp->multiplier, -1);
+				flip_sign(tmp->multiplier);
 				}
 			else {
 				iterator sumn=rep.wrap(pw2, str_node("\\sum"));
 				iterator tmp=rep.append_child(sumn, str_node("1"));
-				multiply(tmp->multiplier, -1);
+				flip_sign(tmp->multiplier);
 				}
 			}
 

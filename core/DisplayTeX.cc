@@ -649,7 +649,7 @@ void DisplayTeX::print_productlike(std::ostream& str, Ex::iterator it, const std
 						auto pos = neg.append_child(neg.begin(), (Ex::iterator)beg);
 						exponent = pos.begin();
 						++exponent;
-						multiply(exponent->multiplier, -1);
+						flip_sign(exponent->multiplier);
 					}
 				}
 			}
@@ -869,7 +869,7 @@ void DisplayTeX::print_powlike(std::ostream& str, Ex::iterator it)
 			Ex copy(it);
 			exp = copy.begin().begin();
 			++exp;
-			multiply(exp->multiplier, -1);
+			flip_sign(exp->multiplier);
 			if(mult.is_rational()) {
 				if (!mult_is_int)
 					copy.begin()->multiplier = rat_set.insert(mult.get_rational().get_den()).first;

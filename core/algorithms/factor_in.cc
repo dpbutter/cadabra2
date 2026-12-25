@@ -233,12 +233,12 @@ Algorithm::result_t factor_in::apply(iterator& it)
 	sibling_iterator one=tr.begin(it);
 	while(one!=tr.end(it)) {
 //		dbg( one );
-		if(*one->multiplier==0)
+		if(one->multiplier==rat_zero)
 			one=tr.erase(one);
 		else if(*one->name=="\\prod" && tr.number_of_children(one)==0) {
 			one=tr.erase(one);
 			}
-		else if(*one->name=="\\sum" && *one->multiplier!=1) {
+		else if(*one->name=="\\sum" && one->multiplier!=rat_one) {
 			sibling_iterator oneit=tr.begin(one);
 			while(oneit!=tr.end(one)) {
 				multiply(oneit->multiplier, *one->multiplier);

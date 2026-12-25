@@ -154,13 +154,13 @@ namespace cadabra {
 		if(exp==tr.end(it)) return false;
 
 		// (anything)^1 = anything
-		if(exp->is_integer() && *exp->multiplier==1) {
+		if(exp->is_integer() && exp->multiplier==rat_one) {
 			tr.erase(exp);
 			it = tr.flatten_and_erase(it);
 			return true;
 			}
 		
-		if(*arg->multiplier==0) { // 0**positive = 0, 0**negative=undefined
+		if(arg->multiplier==rat_zero) { // 0**positive = 0, 0**negative=undefined
 			if(*exp->multiplier<0)
 				throw RuntimeException("Division by zero encountered.");
 			zero(it->multiplier);
@@ -168,12 +168,12 @@ namespace cadabra {
 			}
 		
 		if(*arg->name=="1") {
-			if(*arg->multiplier==1) { // 1**anything = 1
+			if(arg->multiplier==rat_one) { // 1**anything = 1
 				tr.erase_children(it);
 				it->name=name_set.insert("1").first;
 				return true;
 				}
-			if(*exp->name=="1" && *exp->multiplier==-1) {    // Turn (numerical)**(-1) into a multiplier.
+			if(*exp->name=="1" && exp->multiplier==rat_minus_one) {    // Turn (numerical)**(-1) into a multiplier.
 				multiply(it->multiplier, multiplier_t(1)/(*arg->multiplier));
 				tr.erase_children(it);
 				it->name = name_set.insert("1").first;
@@ -183,7 +183,7 @@ namespace cadabra {
 
 		// Turn \pow{mA A}{B} with mA the multiplier for A into mA^B \pow{A}{B}
 		if(exp->is_integer() && exp->multiplier->is_rational()
-			&& arg->multiplier->is_rational() && *arg->multiplier!=1 && *arg->name!="1") {
+			&& arg->multiplier->is_rational() && arg->multiplier!=rat_one && *arg->name!="1") {
 			mpz_class nw_n, nw_d;
 			// std::cerr << "also doing " << arg << ", " << *arg->multiplier << "**" << *exp->multiplier << "***" << std::endl;
 			long Cexp=to_long(exp->multiplier->get_rational());
@@ -229,7 +229,7 @@ namespace cadabra {
 					ipow->multiplier=rat_set.insert(newmult).first;
 					}
 				else {   // need to generate (mult)^C as a separate factor, if mult!=1.
-					if(*ipow->multiplier!=1) {
+					if(ipow->multiplier!=rat_one) {
 						// std::cerr << "generate separate factor for " << *ipow->multiplier << "**" << iC << std::endl;
 						Ex nw("\\pow");
 						nw.append_child(nw.begin(), str_node("1"))->multiplier=ipow->multiplier;
@@ -556,7 +556,7 @@ namespace cadabra {
 				push_down_multiplier(k, tr, sib);
 				++sib;
 				}
-			if(*it->multiplier!=1)
+			if(it->multiplier!=rat_one)
 				ret=true;
 			one(it->multiplier);
 			}
@@ -578,7 +578,7 @@ namespace cadabra {
 				ret = ret || tmp;
 				return true;
 				});
-			if(*it->multiplier!=1)
+			if(it->multiplier!=rat_one)
 				ret=true;
 			one(it->multiplier);
 			}
@@ -893,7 +893,7 @@ namespace cadabra {
 
 	bool cleanup_comma(const Kernel& k, Ex& tr, Ex::iterator& it)
 		{
-		if(*it->multiplier!=1) {
+		if(it->multiplier!=rat_one) {
 			Ex::sibling_iterator sib = tr.begin(it);
 			while(sib!=tr.end(it)) {
 				multiply(sib->multiplier, *it->multiplier);

@@ -42,7 +42,7 @@ void visit::Equals::move_all_to_lhs()
 	last.skip_children();
 	++last;
 	while(last != tr.end(lhs_)) {
-		multiply(last->multiplier, -1);
+		flip_sign(last->multiplier);
 		last.skip_children();
 		++last;
 		}
