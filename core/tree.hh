@@ -649,7 +649,8 @@ tree<T, tree_node_allocator>::tree(const iterator_base& other)
 	{
 	head_initialise_();
 	set_head((*other));
-	replace(begin(), other);
+	if(other.node->first_child!=0) // `replace` makes the top node again
+		replace(begin(), other);
 	}
 
 template <class T, class tree_node_allocator>
@@ -658,7 +659,8 @@ tree<T, tree_node_allocator>::tree(const iterator_base& other, const tree_node_a
 	{
 	head_initialise_();
 	set_head((*other));
-	replace(begin(), other);
+	if(other.node->first_child!=0) // `replace` makes the top node again
+		replace(begin(), other);
 	}
 
 template <class T, class tree_node_allocator>
@@ -770,7 +772,8 @@ void tree<T, tree_node_allocator>::copy_(const tree<T, tree_node_allocator>& oth
 	to=begin();
 	it=other.begin();
 	while(it!=other.end()) {
-		to=replace(to, it);
+		if(it.node->first_child!=0) // `replace` makes the top node again
+			to=replace(to, it);
 		to.skip_children();
 		it.skip_children();
 		++to;
