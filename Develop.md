@@ -88,7 +88,15 @@ On top of the merges:
     (each step of `index_iterator` needs property lookups). `big3` -4%, `action2`, `big2` and `action3a` -2%, main
     script -1%. Making the list only once for both calls in `canonicalise` gave nothing more. Covered by the existing
     tests for `canonicalise`.
-12. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+12. **Fewer copies of single indices in the index maps** (`IndexClassifier::index_map_t`). `action2`, `big3` and
+    `action3a` -7%, `big2` -9%, main script -5%; about half of it from each of:
+    - entries are made in the map with `emplace`; `insert(value_type(Ex(it), it))` made three `Ex` objects;
+    - the comparator is transparent, so that an index is looked up with `find(it)` instead of `find(Ex(it))`, and
+      merging into an empty map swaps the two maps.
+
+    The entries and their order stay the same: compared on 10800 random cases, half of them with inconsistent
+    indices. Covered by the existing tests.
+13. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
     rule was applied wrongly (also on `master`):
     - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
       (`tests/substitute.cdb` test136, there test135);
@@ -156,16 +164,17 @@ at a time:
 | + replacement map, `name{#}` | 4.22 s | 4.13 s | not measured |
 | + finishing the children of any node first | 4.21 s | 4.15 s | not measured |
 | + names for the multipliers 0, 1 and -1 | 3.87 s | 3.79 s | not measured |
-| **+ index positions in one go** | **3.76 s** | **3.67 s** | not measured |
+| + index positions in one go | 3.76 s | 3.67 s | not measured |
+| **+ fewer copies of indices** | **3.44 s** | **3.44 s** | not measured |
 
-(Last six rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
-6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, 4.19 s and 4.16 s, and
-3.84 s and 3.81 s.)
+(Last seven rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
+6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, 4.19 s and 4.16 s,
+3.84 s and 3.81 s, and 3.77 s and 3.67 s.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions |
-|---|---|---|---|---|---|---|
-| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions | fewer copies of indices |
+|---|---|---|---|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s | 2.0 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s | 8.4 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
@@ -363,7 +372,7 @@ not e.g. `1.0`. Medians, 1-4 runs at a time, output identical to `master`:
    (`nset_t` iterators compared by their text). Where order does not matter, compare the interned
    iterators/pointers instead, or use hash maps.
 5. **`rename_replacement_dummies` / `classify_indices`** (15% inside `substitute`): index
-   classification per replacement. Mostly done, see above (moving map entries, quick check).
+   classification per replacement. Mostly done, see above (moving map entries, quick check, fewer copies).
 6. **Start-up**: importing sympy and matplotlib takes 0.27 s per process. Not a target (user's
    decision, 2026-12-24): it is a one-time cost which only shows because the test scripts are small.
 7. **`subtree_compare`** (10.5% self): the core comparison; most calls came from ordering maps.
