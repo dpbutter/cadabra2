@@ -227,6 +227,12 @@ namespace cadabra {
 	class tree_exact_less_for_indexmap_obj {
 		public:
 			bool operator()(const Ex& first, const Ex& second) const;
+
+			/// These make it possible to look up an index in a map without making a copy of it
+			/// first, i.e. `find(it)` instead of `find(Ex(it))`.
+			typedef void is_transparent;
+			bool operator()(const Ex& first, const Ex::iterator& second) const;
+			bool operator()(const Ex::iterator& first, const Ex& second) const;
 		};
 
 	/// Compare two trees exactly, treat wildcard names as ordinary names.

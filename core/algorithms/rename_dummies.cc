@@ -101,9 +101,9 @@ Algorithm::result_t rename_dummies::apply(iterator& st)
 	auto iim=parent_sorted_indices.begin();
 	while(iim!=parent_sorted_indices.end()) {
 		ii = iim->second;
-		if(ind_dummy.find(Ex(ii))!=ind_dummy.end()) {
+		if(ind_dummy.find(iterator(ii))!=ind_dummy.end()) {
 			// std::cerr << Ex(ii) << " is dummy " << std::endl;
-			repmap_t::iterator rmi=repmap.find(Ex(ii));
+			repmap_t::iterator rmi=repmap.find(iterator(ii));
 			if(rmi==repmap.end()) {
 				Ex other_parent_rel(ii);
 				if(other_parent_rel.begin()->fl.parent_rel==str_node::p_super)
@@ -122,8 +122,8 @@ Algorithm::result_t rename_dummies::apply(iterator& st)
 					if(dset2!="") dums=ind2; // replace with dummies from set 2
 
 					Ex relabel=ic.get_dummy(dums, &ind_free, &ind_free_up, &ind_dummy_up, &added_dummies);
-					repmap.insert(repmap_t::value_type(Ex(ii),relabel));
-					added_dummies.insert(IndexClassifier::index_map_t::value_type(relabel, ii));
+					repmap.emplace(iterator(ii), relabel);
+					added_dummies.emplace(relabel, ii);
 					// Only compare names; the index position is kept by replace_index,
 					// so a different parent relation does not mean that anything changes.
 					if(subtree_compare(&kernel.properties, ii, relabel.begin(), -1)!=0) {

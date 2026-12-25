@@ -337,6 +337,16 @@ namespace cadabra {
 		return tree_exact_less(0, one, two, -2 /* mod_prel, was 0 */, true, -2 /* compare_multiplier, was 0 */, true);
 		}
 
+	bool tree_exact_less_for_indexmap_obj::operator()(const Ex& one, const Ex::iterator& two) const
+		{
+		return tree_exact_less(0, one.begin(), two, -2, true, -2, true);
+		}
+
+	bool tree_exact_less_for_indexmap_obj::operator()(const Ex::iterator& one, const Ex& two) const
+		{
+		return tree_exact_less(0, one, two.begin(), -2, true, -2, true);
+		}
+
 	//bool operator==(const Ex& first, const Ex& second)
 	//	{
 	//	return tree_exact_equal(properties, first, second, 0, true, -2, true);

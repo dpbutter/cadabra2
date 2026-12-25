@@ -14,6 +14,16 @@
 
 using namespace cadabra;
 
+namespace {
+	// Move all entries of 'source' to 'target'. This gives the same order as `merge`, but
+	// does not have to compare anything if there are no entries in one of them.
+	void merge_into(IndexClassifier::index_map_t& target, IndexClassifier::index_map_t& source)
+		{
+		if(target.empty()) target.swap(source);
+		else               target.merge(source);
+		}
+	}
+
 IndexClassifier::IndexClassifier(const Kernel& k)
 	: kernel(k)
 	{
@@ -49,7 +59,7 @@ void IndexClassifier::fill_index_position_map(Ex::iterator prodnode, const index
 void IndexClassifier::fill_map(index_map_t& mp, Ex::sibling_iterator st, Ex::sibling_iterator nd) const
 	{
 	while(st!=nd) {
-		mp.insert(index_map_t::value_type(Ex(st), Ex::iterator(st)));
+		mp.emplace(Ex::iterator(st), Ex::iterator(st));
 		++st;
 		}
 	}
@@ -87,7 +97,7 @@ void IndexClassifier::determine_intersection(index_map_t& one, index_map_t& two,
 					}
 				else ++it2;
 				}
-			Ex the_key=(*it1).first;
+			const Ex& the_key=(*it1).first; // stays valid if the entry is moved to another map
 			if(move_this_one && move_out) {
 				index_map_t::iterator nxt=it1;
 				++nxt;
@@ -112,10 +122,10 @@ void IndexClassifier::determine_intersection(index_map_t& one, index_map_t& two,
 
 IndexClassifier::index_map_t::iterator IndexClassifier::find_modulo_parent_rel(Ex::iterator it, index_map_t& imap)  const
 	{
-	auto fnd=imap.find(Ex(it));
+	auto fnd=imap.find(it);
 	if(fnd==imap.end()) {
 		it->flip_parent_rel();
-		fnd=imap.find(Ex(it));
+		fnd=imap.find(it);
 		it->flip_parent_rel();
 		return fnd;
 		}
@@ -132,7 +142,7 @@ void IndexClassifier::classify_add_index(Ex::iterator it, index_map_t& ind_free,
 		const Coordinate *cdn=kernel.properties.get<Coordinate>(it, true);
 		const Symbol     *smb=Symbol::get(kernel.properties, it, true);
 		if(it->is_integer() || cdn || smb)
-			ind_free.insert(index_map_t::value_type(Ex(it), it));
+			ind_free.emplace(it, it);
 		else {
 			index_map_t::iterator fnd=find_modulo_parent_rel(it, ind_free);
 			if(fnd!=ind_free.end()) {
@@ -143,14 +153,14 @@ void IndexClassifier::classify_add_index(Ex::iterator it, index_map_t& ind_free,
 					throw ConsistencyException("Fixed index pair with two upper or two lower indices found.");
 					}
 				ind_dummy.insert(ind_free.extract(fnd));
-				ind_dummy.insert(index_map_t::value_type(Ex(it), it));
+				ind_dummy.emplace(it, it);
 				}
 			else {
 				// std::cerr << "not yet found; after insertion" << std::endl;
-				if(ind_dummy.count(Ex(it))>0) {
+				if(ind_dummy.count(it)>0) {
 					throw ConsistencyException("Triple index occurred.");
 					}
-				ind_free.insert(index_map_t::value_type(Ex(it), it));
+				ind_free.emplace(it, it);
 				// for(auto& n: ind_free)
 				//	 std::cerr << n.first << std::endl;
 				}
@@ -205,11 +215,11 @@ loopie:
 					if(must_be_empty.size()>0)
 						throw ConsistencyException("Double index pair occurred.");
 
-					ind_dummy.merge(factor_dummy);
+					merge_into(ind_dummy, factor_dummy);
 					index_map_t new_dummy;
 					determine_intersection(factor_free, ind_free, new_dummy, true);
-					ind_free.merge(factor_free);
-					ind_dummy.merge(new_dummy);
+					merge_into(ind_free, factor_free);
+					merge_into(ind_dummy, new_dummy);
 					}
 				else {
 					//					ind_free.insert(free_so_far.begin(), free_so_far.end());
@@ -355,8 +365,8 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 					}
 
 				if(!check_only) {
-					ind_dummy.merge(term_dummy);
-					ind_free.merge(term_free);
+					merge_into(ind_dummy, term_dummy);
+					merge_into(ind_free, term_free);
 					}
 				}
 			++sit; // next term in sum or \equals node
@@ -388,18 +398,18 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 					                           + *(must_be_empty.begin()->second->name)
 					                           + " inside a single factor found.");
 
-				ind_dummy.merge(factor_dummy);
+				merge_into(ind_dummy, factor_dummy);
 				index_map_t new_dummy;
 				determine_intersection(factor_free, free_so_far, new_dummy, true);
-				free_so_far.merge(factor_free);
-				ind_dummy.merge(new_dummy);
+				merge_into(free_so_far, factor_free);
+				merge_into(ind_dummy, new_dummy);
 				}
 			else {
 				classify_add_index(sit, free_so_far, ind_dummy);
 				}
 			++sit;
 			}
-		ind_free.merge(free_so_far);
+		merge_into(ind_free, free_so_far);
 		}
 	//	else if(tr.is_valid(tr.parent(it))==false) {
 	//		classify_indices(it.begin(), ind_free, ind_dummy);
@@ -457,7 +467,7 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 					if(sit->is_integer() || cdn || smb) {
 						// Note: even integers need to be stored as indices, because we expect e.g. canonicalise
 						// to re-order even numerical indices. They should just never be flagged as dummies.
-						item_free.insert(index_map_t::value_type(Ex(sit), Ex::iterator(sit)));
+						item_free.emplace(Ex::iterator(sit), Ex::iterator(sit));
 						}
 					else {
 						index_map_t::iterator fnd=find_modulo_parent_rel(sit, item_free);
@@ -465,10 +475,10 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 							if(find_modulo_parent_rel(sit, item_dummy)!=item_dummy.end())
 								throw ConsistencyException("Triple index " + *sit->name + " inside a single factor found.");
 							item_dummy.insert(item_free.extract(fnd));
-							item_dummy.insert(index_map_t::value_type(Ex(sit), Ex::iterator(sit)));
+							item_dummy.emplace(Ex::iterator(sit), Ex::iterator(sit));
 							}
 						else {
-							item_free.insert(index_map_t::value_type(Ex(sit), Ex::iterator(sit)));
+							item_free.emplace(Ex::iterator(sit), Ex::iterator(sit));
 							}
 						}
 					}
@@ -478,8 +488,8 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 			//				}
 			++sit;
 			}
-		ind_free.merge(item_free);
-		ind_dummy.merge(item_dummy);
+		merge_into(ind_free, item_free);
+		merge_into(ind_dummy, item_dummy);
 		}
 
 	// std::cerr << "ind_free: "  << ind_free.size() << std::endl;
@@ -789,21 +799,14 @@ int IndexClassifier::max_numbered_name(const std::string& nm,
 	}
 
 
-bool IndexClassifier::index_in_set(Ex ex, const index_map_t *im) const
+bool IndexClassifier::index_in_set(const Ex& ex, const index_map_t *im) const
 	{
-	if(im==0) return false;
+	if(im==0 || im->empty()) return false;
 
 	if(im->count(ex)>0) return true;
 
-	if(ex.begin()->fl.parent_rel==str_node::p_super) {
-		ex.begin()->fl.parent_rel=str_node::p_sub;
-		int c=im->count(ex);
-		if(c>0) return true;
-		}
-	if(ex.begin()->fl.parent_rel==str_node::p_sub) {
-		ex.begin()->fl.parent_rel=str_node::p_super;
-		int c=im->count(ex);
-		if(c>0) return true;
-		}
-	return false;
+	if(!ex.begin()->is_index()) return false;
+	Ex flipped(ex);
+	flipped.begin()->flip_parent_rel();
+	return im->count(flipped)>0;
 	}

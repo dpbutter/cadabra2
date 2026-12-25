@@ -75,7 +75,7 @@ namespace cadabra {
 			Ex get_dummy(const list_property *, Ex::iterator) const;
 			Ex get_dummy(const list_property *, Ex::iterator, Ex::iterator) const;
 
-			bool index_in_set(Ex, const index_map_t *) const;
+			bool index_in_set(const Ex&, const index_map_t *) const;
 			void     dumpmap(std::ostream&, const index_map_t&) const;
 
 			/// Find an index in the set, not taking into account index position.

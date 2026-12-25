@@ -778,7 +778,7 @@ bool Algorithm::rename_replacement_dummies(iterator two, bool still_inside_algo)
 		assert(dums);
 		Ex relabel
 		   =ic.get_dummy(dums, &ind_dummy_full, &ind_dummy, &ind_free_full, &ind_free, &newly_generated);
-		newly_generated.insert(IndexClassifier::index_map_t::value_type(Ex(relabel),(*it).second));
+		newly_generated.emplace(relabel, (*it).second);
 		//		txtout << " renamed to " << *relabel << std::endl;
 		do {
 			tr.replace_index((*it).second, relabel.begin(), true);
@@ -808,7 +808,7 @@ bool Algorithm::rename_replacement_dummies(iterator two, bool still_inside_algo)
 		Ex relabel
 		   =ic.get_dummy(dums, &ind_dummy_full, &ind_dummy, &ind_free_full, &ind_free, &newly_generated);
 		relabel.begin()->fl.parent_rel=it->second->fl.parent_rel;
-		newly_generated.insert(IndexClassifier::index_map_t::value_type(relabel,(*it).second));
+		newly_generated.emplace(relabel, (*it).second);
 		do {
 			tr.replace_index((*it).second, relabel.begin(), true);
 			++it;
@@ -830,7 +830,7 @@ bool Algorithm::rename_replacement_dummies(iterator two, bool still_inside_algo)
 		Ex relabel
 		   =ic.get_dummy(dums, &ind_dummy_full, &ind_dummy, &ind_free_full, &ind_free, &newly_generated);
 		relabel.begin()->fl.parent_rel=it->second->fl.parent_rel;
-		newly_generated.insert(IndexClassifier::index_map_t::value_type(relabel,(*it).second));
+		newly_generated.emplace(relabel, (*it).second);
 		do {
 			tr.replace_index((*it).second, relabel.begin(), true);
 			++it;
