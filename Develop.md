@@ -80,6 +80,13 @@ On top of the merges:
    `tests/properties.cdb` test08. Together with 8.: main script 1.03 s -> 0.96 s, `action3a` 11.4 s -> 10.4 s.
    See "Replacement map" below. Both tests also pass on the version before.
 
+10. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+    rule was applied wrongly (also on `master`):
+    - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
+      (`tests/substitute.cdb` test136, there test135);
+    - the children of a repeated name wildcard were ignored: `A?_{m} A?_{n} -> C_{m n}` turned `D_{p} E_{q} E_{p}`
+      into `D_{p} C_{q n}` instead of `D_{p} C_{q p}` (test137, there test136).
+
 The user's `prop_enhacements` (type-grouped property dictionary, Python property dictionary) is
 **not** included: once the caches are in it adds no speed (3.43 s against 3.39 s), and it changes
 which property wins when several match the same object (declaration order on `master`; by type,
