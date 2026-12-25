@@ -1,3 +1,4 @@
+#include <algorithm>
 
 #include "IndexClassifier.hh"
 #include "IndexIterator.hh"
@@ -25,24 +26,23 @@ IndexClassifier::IndexClassifier(const Kernel& k)
 void IndexClassifier::fill_index_position_map(Ex::iterator prodnode, const index_map_t& im, index_position_map_t& ipm) const
 	{
 	ipm.clear();
-	index_map_t::const_iterator imit=im.begin();
-	while(imit!=im.end()) {
-		int current_pos=0;
-		bool found=false;
-		index_iterator indexit=index_iterator::begin(kernel.properties, prodnode);
-		while(indexit!=index_iterator::end(kernel.properties, prodnode)) {
-			if(imit->second==(Ex::iterator)(indexit)) {
-				ipm.insert(index_position_map_t::value_type(imit->second, current_pos));
-				found=true;
-				break;
-				}
-			++current_pos;
-			++indexit;
-			}
-		if(!found)
+	if(im.empty()) return;
+
+	// Walk over the indices only once, as every step needs property lookups.
+	std::vector<Ex::iterator> indices;
+	index_iterator indexit=index_iterator::begin(kernel.properties, prodnode);
+	const index_iterator end=index_iterator::end(kernel.properties, prodnode);
+	while(indexit!=end) {
+		indices.push_back(indexit);
+		++indexit;
+		}
+
+	for(const auto& entry: im) {
+		auto fnd=std::find(indices.begin(), indices.end(), entry.second);
+		if(fnd==indices.end())
 			throw ConsistencyException("Internal error in fill_index_position_map; cannot find index "
-			                           + *(imit->first.begin()->name)+".");
-		++imit;
+			                           + *(entry.first.begin()->name)+".");
+		ipm.insert(index_position_map_t::value_type(entry.second, fnd-indices.begin()));
 		}
 	}
 
