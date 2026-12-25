@@ -182,8 +182,9 @@ namespace cadabra {
 			explicit Ex(const str_node&);
 			/// Copy constructor: create a full copy of the given other Ex.
 			Ex(const Ex&);
-			/// Copy constructor: create a full copy of the given other Ex.
-			// explicit Ex(Ex);
+			/// Move constructor: take over the nodes, state and history of the given
+			/// other Ex, which will be empty afterwards. Iterators stay valid.
+			Ex(Ex&&) noexcept;
 			/// Initialise with given string as head node (does not parse this string).
 			explicit Ex(const std::string&);
 			/// Create a single-node Ex representing the given integer.

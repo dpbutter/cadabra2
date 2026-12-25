@@ -102,6 +102,16 @@ namespace cadabra {
 		//	std::cout << "Ex copy constructor" << std::endl;
 		}
 
+	Ex::Ex(Ex&& other) noexcept
+		: std::enable_shared_from_this<Ex>(other)
+		, cdb_tree(std::move(static_cast<cdb_tree&>(other)))
+		, state_(other.state_)
+		, history(std::move(other.history))
+		, terms(std::move(other.terms))
+		{
+		other.state_=result_t::l_no_action;
+		}
+
 	Ex& Ex::operator=(Ex other)
 		{
 		std::swap(static_cast<cdb_tree&>(*this),
