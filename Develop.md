@@ -84,7 +84,11 @@ On top of the merges:
     `cleanup_numericalflat` skips factors with multiplier 1. Main script 1.05 s -> 0.97 s, `action3a`
     10.7 s -> 9.5 s. See "Multipliers 0, 1 and -1" below. Test: `tests/algebra.cdb` test38 (also passes on `master`).
 
-11. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+11. **`IndexClassifier::fill_index_position_map` goes through the indices once** instead of once for every index
+    (each step of `index_iterator` needs property lookups). `big3` -4%, `action2`, `big2` and `action3a` -2%, main
+    script -1%. Making the list only once for both calls in `canonicalise` gave nothing more. Covered by the existing
+    tests for `canonicalise`.
+12. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
     rule was applied wrongly (also on `master`):
     - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
       (`tests/substitute.cdb` test136, there test135);
@@ -151,15 +155,17 @@ at a time:
 | + quick check of the indices | 4.58 s | 4.62 s | not measured |
 | + replacement map, `name{#}` | 4.22 s | 4.13 s | not measured |
 | + finishing the children of any node first | 4.21 s | 4.15 s | not measured |
-| **+ names for the multipliers 0, 1 and -1** | **3.87 s** | **3.79 s** | not measured |
+| + names for the multipliers 0, 1 and -1 | 3.87 s | 3.79 s | not measured |
+| **+ index positions in one go** | **3.76 s** | **3.67 s** | not measured |
 
-(Last five rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
-6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, and 4.19 s and 4.16 s.)
+(Last six rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
+6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, 4.19 s and 4.16 s, and
+3.84 s and 3.81 s.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1 |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions |
 |---|---|---|---|---|---|---|
 | `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.2 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
