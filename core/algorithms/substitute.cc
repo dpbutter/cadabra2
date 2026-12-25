@@ -234,26 +234,17 @@ Algorithm::result_t substitute::apply(iterator& st)
 	// NOTE: this does not yet insert the replacement into the main tree!
 
 	iterator it=repl.begin();
-	Ex_comparator::replacement_map_t::iterator nloc;
-
-	Ex_comparator::subtree_replacement_map_t::iterator sloc;
+	iterator object;
 
 	std::vector<iterator> subtree_insertion_points;
 	while(it!=repl.end()) {
-		bool is_stripped=false;
-
 		// For some reason 'a?' is not found!?! Well, that's presumably because _{a?} does not
 		// match ^{a?}. (though this does match when we write 'i' instead of a?.
 
-		nloc = comparator.replacement_map.find({it, Lazy_Ex::repl_t::same});
-		
-		if(nloc==comparator.replacement_map.end() && it->is_name_wildcard() && tr.number_of_children(it)!=0) {
-			nloc=comparator.replacement_map.find({it, Lazy_Ex::repl_t::erase_children});
-			is_stripped=true;
-			}
+		auto matched = comparator.matched_to(it);
 
 		//std::cerr << "consider element of repl " << Ex(it) << std::endl;
-		if(nloc!=comparator.replacement_map.end()) { // name wildcards
+		if(matched.found()) { // name wildcards
 			DEBUGLN( std::cerr << "wildcard replaced: " << loc->first << " -> " << loc->second << std::endl; )
 
 			// When a replacement is made here, and the index is actually
@@ -267,24 +258,16 @@ Algorithm::result_t substitute::apply(iterator& st)
 			ind_dummy.erase(Ex(it));
 
 			str_node::bracket_t remember_br=it->fl.bracket;
-			if(is_stripped || (it->is_name_wildcard() && !it->is_index()) ) {
+			if(matched.without_children() || (it->is_name_wildcard() && !it->is_index()) ) {
 				// a?_{i j k} type patterns should only replace the head
 				// TODO: should we replace brackets here too?
 				DEBUGLN( std::cerr << "stripped replacing " << it
 							<< " with " << (*loc).second.begin() << " * " << *it->multiplier << std::endl; );
-				it->name=nloc->second.it->name;
+				str_node node=matched.node();
+				it->name=node.name;
 				// See the comment below about multipliers.
-				multiply(it->multiplier, *nloc->second.it->multiplier);
-				// assert((*loc).second.begin()->fl == (*nloc).second.first.begin()->fl);
-				it->fl= nloc->second.it->fl;
-				switch(nloc->second.op) {
-					case Lazy_Ex::repl_t::erase_parent_rel:
-						it->fl.parent_rel = str_node::parent_rel_t::p_none;
-						break;
-					case Lazy_Ex::repl_t::flip_parent_rel:
-						it->flip_parent_rel();
-						break;
-					}
+				multiply(it->multiplier, *node.multiplier);
+				it->fl=node.fl;
 				}
 			else {
 				// Consider "A? -> 3 A?". If "A?" matches "2 C", then the replacement
@@ -295,8 +278,8 @@ Algorithm::result_t substitute::apply(iterator& st)
 				DEBUGLN( std::cerr << "replacing " << it
 							<< " with " << (*loc).second.begin() << " * " << mt << std::endl; );
 				// it=tr.replace_index(it, (*loc).second.begin()); //, true);
-				Ex nloc_resolved = nloc->second.resolve();
-				it=tr.replace_index(it, nloc_resolved.begin()); //, true);
+				Ex subtree = matched.subtree();
+				it=tr.replace_index(it, subtree.begin()); //, true);
 				multiply(it->multiplier, mt);
 				}
 			it->fl.bracket=remember_br;
@@ -305,11 +288,10 @@ Algorithm::result_t substitute::apply(iterator& st)
 			++it;
 
 			}
-		else if( (sloc=comparator.subtree_replacement_map.find(it->name))
-		         !=comparator.subtree_replacement_map.end()) { // object wildcards
+		else if(comparator.object_matched_to(it->name, object)) { // object wildcards
 			//std::cerr << "srule : " << Ex(it) << std::endl;
 			multiplier_t tmpmult=*it->multiplier; // remember target multiplier
-			iterator tmp= tr.insert_subtree(it, (*sloc).second);
+			iterator tmp= tr.insert_subtree(it, object);
 
 			DEBUGLN( std::cerr << "subtree replaced: " << repl << std::endl; );
 			

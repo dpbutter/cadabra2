@@ -349,22 +349,11 @@ Ex::iterator evaluate::handle_factor(sibling_iterator sib, const IndexClassifier
 			// If we have been passed an empty list of free indices (because the parent
 			// node is not a sum node), simply add all free index values in turn.
 			if(fi==full_ind_free.end()) {
-				//					for(auto& r: subs.comparator.index_value_map) {
-				//						repl.append_child(il, r.second.begin())->fl.parent_rel=str_node::p_none;
-				//						}
-
 				fi=ind_free.begin();
 				while(fi!=ind_free.end()) {
-					for(auto& r: subs.comparator.index_value_map) {
-						if(fi->first == r.first.resolve()) {
-#ifdef DEBUG
-//							std::cerr << "adding " << r.second.begin() << std::endl;
-#endif
-							Ex lazy_resolved = r.second.resolve();
-							repl.append_child(il, lazy_resolved.begin())->fl.parent_rel=str_node::p_none;
-							break;
-							}
-						}
+					Ex value;
+					if(subs.comparator.value_of_index(fi->first, value))
+						repl.append_child(il, value.begin())->fl.parent_rel=str_node::p_none;
 					auto fiold(fi);
 					while(fi!=ind_free.end() && fiold->first==fi->first)
 						++fi;
@@ -372,16 +361,9 @@ Ex::iterator evaluate::handle_factor(sibling_iterator sib, const IndexClassifier
 				}
 			else {
 				while(fi!=full_ind_free.end()) {
-					for(auto& r: subs.comparator.index_value_map) {
-						if(fi->first == r.first.resolve()) {
-#ifdef DEBUG
-//							std::cerr << "adding2 " << r.second.begin() << std::endl;
-#endif
-							Ex lazy_resolved = r.second.resolve();
-							repl.append_child(il, lazy_resolved.begin())->fl.parent_rel=str_node::p_none;
-							break;
-							}
-						}
+					Ex value;
+					if(subs.comparator.value_of_index(fi->first, value))
+						repl.append_child(il, value.begin())->fl.parent_rel=str_node::p_none;
 					auto fiold(fi);
 					while(fi!=full_ind_free.end() && fiold->first==fi->first)
 						++fi;

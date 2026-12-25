@@ -10,7 +10,8 @@
 
 namespace cadabra {
 
-	// Lazy replacement type to avoid temporary Ex objects in compare methods.
+	// Lazy replacement type to avoid temporary Ex objects in compare methods. This is
+	// internal to Compare.hh/.cc; use Ex_comparator::matched_to and friends elsewhere.
 	class Lazy_Ex {
 		public:
 			enum class repl_t : std::uint8_t {
@@ -115,14 +116,6 @@ namespace cadabra {
 
 	int subtree_compare(const Properties*,
 	                    Ex::iterator one, Ex::iterator two,
-	                    int mod_prel=-2, bool checksets=true, int compare_multiplier=-2,
-	                    bool literal_wildcards=false,
-						Lazy_Ex::repl_t op1 = Lazy_Ex::repl_t::same, 
-						Lazy_Ex::repl_t op2 = Lazy_Ex::repl_t::same);
-
-	// Revised subtree comparison to handle Lazy_Ex objects
-	int subtree_compare(const Properties*,
-	                    const Lazy_Ex& one, const Lazy_Ex& two,
 	                    int mod_prel=-2, bool checksets=true, int compare_multiplier=-2,
 	                    bool literal_wildcards=false);
 
@@ -349,19 +342,37 @@ namespace cadabra {
 
 			bool    satisfies_conditions(Ex::iterator conditions, std::string& error);
 
-			/// Map for the replacement of nodes (indices, patterns). Nearly always empty or very
-			/// small, but copied and cleared very often, hence a flat_map. Do not rely on the
-			/// order of the entries, and do not keep iterators when inserting.
-			typedef boost::container::flat_map<Lazy_Ex, Lazy_Ex, Lazy_Ex::less_by_address> replacement_map_t;
-			replacement_map_t                                              replacement_map;
+			/// What a node in a pattern was matched to.
+			class matched_t {
+				public:
+					/// Was the node matched to anything?
+					bool     found() const { return found_; }
+					/// True if only the node itself was matched, not its children, as for the
+					/// second `A?` in `A?_{m} A?_{n}`.
+					bool     without_children() const { return without_children_; }
+					/// The node it was matched to, without children.
+					str_node node() const;
+					/// The complete subtree it was matched to.
+					Ex       subtree() const;
 
-			/// Map for the replacement of entire subtrees (object patterns).
-			typedef std::map<nset_t::iterator, Ex::iterator, nset_it_less> subtree_replacement_map_t;
-			subtree_replacement_map_t                                      subtree_replacement_map;
+				private:
+					friend class Ex_comparator;
+					bool     found_=false;
+					bool     without_children_=false;
+					Lazy_Ex  to;
+				};
 
-			/// Map for matching of index names to index values. Note: this is in the opposite order
-			/// from replacement_map! The order matters: `evaluate` uses the first match.
-			std::map<Lazy_Ex, Lazy_Ex, Lazy_Ex::less>                      index_value_map;
+			/// Determine what the index or name wildcard at the given node was matched to
+			/// in the last call to one of the functions above.
+			matched_t matched_to(Ex::iterator) const;
+
+			/// Determine what the given object wildcard, e.g. `A??`, was matched to. Returns
+			/// false if it was not matched to anything.
+			bool     object_matched_to(nset_t::iterator name, Ex::iterator& subtree) const;
+
+			/// Determine which value was matched to the given index (see set_value_matches_index).
+			/// Returns false if there is none.
+			bool     value_of_index(const Ex& index, Ex& value) const;
 
 			/// Information to keep track of where individual factors/terms
 			/// in a sub-product/sub-sum were found, and (for sub-products)
@@ -452,6 +463,21 @@ namespace cadabra {
 			bool name_match_with_autodeclare(Ex::sibling_iterator one, Ex::sibling_iterator two) const;
 			
 			static int offset;
+
+		private:
+			/// Map for the replacement of nodes (indices, patterns). Nearly always empty or very
+			/// small, but copied and cleared very often, hence a flat_map. Do not rely on the
+			/// order of the entries, and do not keep iterators when inserting.
+			typedef boost::container::flat_map<Lazy_Ex, Lazy_Ex, Lazy_Ex::less_by_address> replacement_map_t;
+			replacement_map_t                                              replacement_map;
+
+			/// Map for the replacement of entire subtrees (object patterns).
+			typedef std::map<nset_t::iterator, Ex::iterator, nset_it_less> subtree_replacement_map_t;
+			subtree_replacement_map_t                                      subtree_replacement_map;
+
+			/// Map for matching of index names to index values. Note: this is in the opposite order
+			/// from replacement_map! The order matters: `evaluate` uses the first match.
+			std::map<Lazy_Ex, Lazy_Ex, Lazy_Ex::less>                      index_value_map;
 		};
 
 	/// \ingroup core

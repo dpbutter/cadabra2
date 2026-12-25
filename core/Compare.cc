@@ -23,16 +23,30 @@ namespace cadabra {
 
 	int Ex_comparator::offset=0;
 	
-	int subtree_compare(const Properties* properties,
-	                    const Lazy_Ex& one, const Lazy_Ex& two,
-	                    int mod_prel, bool checksets, int compare_multiplier,
-	                    bool literal_wildcards)
+	// The general version, which compares the two subtrees as if the given operations had
+	// been applied to them.
+	static int subtree_compare(const Properties *properties,
+	                           Ex::iterator one, Ex::iterator two,
+	                           int mod_prel, bool checksets, int compare_multiplier, bool literal_wildcards,
+	                           Lazy_Ex::repl_t op1, Lazy_Ex::repl_t op2);
+
+	static int subtree_compare(const Properties* properties,
+	                           const Lazy_Ex& one, const Lazy_Ex& two,
+	                           int mod_prel=-2, bool checksets=true, int compare_multiplier=-2,
+	                           bool literal_wildcards=false)
 		{
 		return subtree_compare(properties, one.it, two.it, mod_prel, checksets, compare_multiplier, literal_wildcards, one.op, two.op);
 		}
 
-
 	int subtree_compare(const Properties *properties,
+	                    Ex::iterator one, Ex::iterator two,
+	                    int mod_prel, bool checksets, int compare_multiplier, bool literal_wildcards)
+		{
+		return subtree_compare(properties, one, two, mod_prel, checksets, compare_multiplier, literal_wildcards,
+		                       Lazy_Ex::repl_t::same, Lazy_Ex::repl_t::same);
+		}
+
+	static int subtree_compare(const Properties *properties,
 	                    Ex::iterator one, Ex::iterator two,
 	                    int mod_prel, bool, int compare_multiplier, bool literal_wildcards,
 						Lazy_Ex::repl_t op1, Lazy_Ex::repl_t op2)
@@ -336,6 +350,55 @@ namespace cadabra {
 		index_value_map.clear();
 		factor_locations.clear();
 		factor_moving_signs.clear();
+		}
+
+	str_node Ex_comparator::matched_t::node() const
+		{
+		str_node ret=*to.it;
+		if(to.op==Lazy_Ex::repl_t::erase_parent_rel)
+			ret.fl.parent_rel=str_node::parent_rel_t::p_none;
+		else if(to.op==Lazy_Ex::repl_t::flip_parent_rel)
+			ret.flip_parent_rel();
+		return ret;
+		}
+
+	Ex Ex_comparator::matched_t::subtree() const
+		{
+		return to.resolve();
+		}
+
+	Ex_comparator::matched_t Ex_comparator::matched_to(Ex::iterator it) const
+		{
+		matched_t ret;
+		auto fnd=replacement_map.find({it, Lazy_Ex::repl_t::same});
+		if(fnd==replacement_map.end() && it->is_name_wildcard() && Ex::number_of_children(it)!=0) {
+			fnd=replacement_map.find({it, Lazy_Ex::repl_t::erase_children});
+			ret.without_children_=true;
+			}
+		if(fnd!=replacement_map.end()) {
+			ret.found_=true;
+			ret.to=fnd->second;
+			}
+		return ret;
+		}
+
+	bool Ex_comparator::object_matched_to(nset_t::iterator name, Ex::iterator& subtree) const
+		{
+		auto fnd=subtree_replacement_map.find(name);
+		if(fnd==subtree_replacement_map.end()) return false;
+		subtree=fnd->second;
+		return true;
+		}
+
+	bool Ex_comparator::value_of_index(const Ex& index, Ex& value) const
+		{
+		for(const auto& entry: index_value_map) {
+			if(index==entry.first.resolve()) {
+				value=entry.second.resolve();
+				return true;
+				}
+			}
+		return false;
 		}
 
 	void Ex_comparator::reset()

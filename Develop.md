@@ -293,7 +293,8 @@ Alternatives, medians against the version before (3 runs at a time):
 - Comparing the sizes is enough to see whether a map changed, because matching only adds entries.
 - The order now differs from run to run. Only `\indexpairs` goes through the whole map, and it counts equal
   pairs. `evaluate` uses the first match in `index_value_map`, so that remains a `std::map` ordered by text.
-- To do (user's wish): `Lazy_Ex` should be internal to `Compare`, but `substitute` and `evaluate` read these maps.
+- The maps are private. `substitute` and `evaluate` use `matched_to`, `object_matched_to` and `value_of_index` of
+  `Ex_comparator`, so that `Lazy_Ex` is only used inside `Compare.hh/.cc`.
 
 ## Candidates for further squeezing (not done; estimates)
 
