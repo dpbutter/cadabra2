@@ -140,7 +140,7 @@ Algorithm::result_t Algorithm::apply_generic(Ex::iterator& it, bool deep, bool r
 		++next;
 		//		if(tr.is_valid(next))
 		//			std::cerr << "next = " << *next->name << std::endl;
-		if(deep && depth==0 && repeat && terms_are_independent()) {
+		if(deep && depth==0 && repeat && finish_children_first()) {
 			bool work_is_topnode=(enter==it);
 			if(apply_until_stable(enter))
 				ret=result_t::l_applied;
@@ -205,21 +205,19 @@ bool Algorithm::apply_until_stable(Ex::iterator& it)
 	{
 	bool any=false;
 	for(;;) {
-		if(*it->name!="\\sum") {
-			if(apply_deep(it)!=result_t::l_applied) return any;
-			any=true;
-			if(it->is_zero()) return any;
-			continue;
-			}
-
 		bool changed=false;
-		sibling_iterator term=tr.begin(it);
-		while(term!=tr.end(it)) {
-			sibling_iterator next=term;
+		sibling_iterator child=tr.begin(it);
+		while(child!=tr.end(it)) {
+			sibling_iterator next=child;
 			++next;
-			iterator work=term;
-			if(apply_until_stable(work)) changed=true;
-			term=next;
+			iterator work=child;
+			if(apply_until_stable(work)) {
+				changed=true;
+				// Do not bother with the other children if this one decides the result.
+				if(work->is_zero() && absorb_zero(it, work))
+					break;
+				}
+			child=next;
 			}
 		if(changed) {
 			any=true;
@@ -227,8 +225,6 @@ bool Algorithm::apply_until_stable(Ex::iterator& it)
 			}
 		if(it->is_zero()) return any;
 
-		// All terms are done, what remains is the sum itself. If that changes, or
-		// terms get combined, there can be new terms, so start again.
 		if((!traverse_ldots && tr.is_hidden(it)) || !can_apply(it)) return any;
 		result_t res=apply(it);
 		if(res!=result_t::l_applied && res!=result_t::l_applied_no_new_dummies) return any;
@@ -238,6 +234,31 @@ bool Algorithm::apply_until_stable(Ex::iterator& it)
 		cleanup_dispatch(kernel, tr, it);
 		if(it->is_zero()) return any;
 		}
+	}
+
+bool Algorithm::absorb_zero(const iterator& it, const iterator& child)
+	{
+	if(*it->name=="\\pow") {
+		sibling_iterator exponent=tr.begin(it);
+		if(iterator(exponent)==child) {
+			++exponent;
+			if(*exponent->multiplier<0)
+				throw RuntimeException("Division by zero encountered.");
+			zero(it->multiplier);
+			}
+		else {
+			rset_t::iterator rem=it->multiplier;
+			node_one(it);
+			it->multiplier=rem;
+			}
+		return true;
+		}
+	if(*it->name=="\\prod"
+	      || (!child->is_index() && (kernel.properties.get<Derivative>(it) || kernel.properties.get<Trace>(it)))) {
+		zero(it->multiplier);
+		return true;
+		}
+	return false;
 	}
 
 Algorithm::result_t Algorithm::apply_once(Ex::iterator& it)

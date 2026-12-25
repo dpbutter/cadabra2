@@ -161,10 +161,12 @@ namespace cadabra {
 			virtual bool can_apply(iterator)=0;
 			virtual result_t apply(iterator&)=0;
 
-			/// Override this to return true if the algorithm, when it acts inside a term of a
-			/// sum, neither looks at nor changes the other terms, and 'apply' cleans up the
-			/// node which it changed. The 'repeat' option then uses 'apply_until_stable'.
-			virtual bool terms_are_independent() const { return false; }
+			/// Override this to return true if the 'repeat' option should finish the children
+			/// of a node before acting on the node itself ('apply_until_stable'), instead of
+			/// traversing the whole tree until nothing changes. This requires that 'apply'
+			/// only looks at and changes the given node and what is below it, and cleans up
+			/// the node which it changed.
+			virtual bool finish_children_first() const { return false; }
 
 			// Index stuff
 			// int      index_parity(iterator) const;
@@ -232,11 +234,16 @@ namespace cadabra {
 			result_t apply_deep(Ex::iterator& it);
 
 			/// Apply to the given node and everything below it until nothing changes
-			/// anymore. If the node is a sum, this is done for each term before going to
-			/// the next one, so that terms which are done do not get tested again because
-			/// another term changed; the sum itself comes after its terms. Returns whether
-			/// anything changed. Only for algorithms with independent terms, see below.
+			/// anymore. First finishes the children one by one, then acts on the node itself,
+			/// and starts again with the result if that changed it. Nodes which are done do
+			/// not get tested again because of a change elsewhere in the tree. Returns whether
+			/// anything changed. Only for algorithms with 'finish_children_first', see above.
 			bool     apply_until_stable(Ex::iterator& it);
+
+			/// If a zero child determines the result of the given node (e.g. a factor in a
+			/// product), set that and return true. Otherwise (e.g. a term in a sum) return
+			/// false. The node does not get cleaned up or replaced.
+			bool     absorb_zero(const iterator& it, const iterator& child);
 
 			/// Given a node with zero multiplier, propagate this zero
 			/// upwards in the tree.  Changes the iterator so that it points

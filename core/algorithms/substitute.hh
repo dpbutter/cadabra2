@@ -35,7 +35,7 @@ namespace cadabra {
 
 			virtual result_t apply(iterator&);
 
-			virtual bool     terms_are_independent() const override { return true; }
+			virtual bool     finish_children_first() const override { return true; }
 
 			Ex_comparator comparator;
 

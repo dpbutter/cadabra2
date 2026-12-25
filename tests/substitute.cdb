@@ -751,6 +751,25 @@ def test135():
     rename_dummies(tst)
     assert(tst==0)
     print("Test 135d passed")
+    # Children are finished before their parent, whatever the type of the parent.
+    assert(apply($A D$, ${A -> B, B -> C, B D -> E}$)==$C D$)
+    assert(apply($A D$, ${A -> B, B -> C, C D -> E}$)==$E$)
+    assert(apply($f{A} + f{B}$, ${A -> B, B -> C, f{B} -> X}$)==$2 f{C}$)
+    assert(apply($X = A B + C$, ${A -> F, F -> G, C -> A}$)==$X = G B + G$)
+    print("Test 135e passed")
+    # Zeroes inside products, powers and derivatives.
+    \partial{#}::PartialDerivative.
+    assert(apply($D (A + B) + C$, ${A -> B, B -> 0}$)==$C$)
+    assert(apply($3 B**A$, ${A -> F, F -> 0}$)==3)
+    assert(apply($C + B**A$, ${A -> 0}$)==$C + 1$)
+    assert(apply($C + A**2$, ${A -> F, F -> 0}$)==$C$)
+    assert(apply($C + \partial{A B}$, ${A -> F, F -> 0}$)==$C$)
+    try:
+        apply($C + A**(-1)$, ${A -> 0}$)
+        assert(False)
+    except RuntimeError as e:
+        assert("Division by zero" in str(e))
+    print("Test 135f passed")
 
 test135()
 
