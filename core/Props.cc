@@ -41,6 +41,10 @@ pattern::pattern(const Ex& o)
 	{
 	if(obj.begin()==obj.end()) return;
 	Ex::iterator top=obj.begin();
+	if(children_wildcard() && Ex::number_of_children(obj.begin(top))==0) {
+		simple_ = simple_t::any_children;
+		return;
+		}
 	// Nodes with name '1' are numbers, which are compared by value.
 	if(Ex::number_of_children(top)!=0 || top->name->empty() || *top->name=="1") return;
 	if(top->is_name_wildcard() || top->is_object_wildcard() || top->is_siblings_wildcard()
@@ -53,6 +57,11 @@ bool pattern::match_simple(const Ex::iterator& it, bool ignore_parent_rel, bool&
 	if(simple_==simple_t::no) return false;
 	Ex::iterator top=obj.begin();
 	if(it->name!=top->name) return false;
+
+	if(simple_==simple_t::any_children) {
+		result=true;
+		return true;
+		}
 
 	// This is what is left of Ex_comparator::equal_subtree for such a
 	// pattern: at the top level it does not use properties, multipliers or

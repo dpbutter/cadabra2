@@ -211,3 +211,23 @@ def test07():
     print("Test 07 passed")
 
 test07()
+
+def test08():
+    __cdbkernel__=create_scope()
+    # Patterns with '#' and no restriction match any (or no) child nodes.
+    {m,n,p}::Indices(vector, position=fixed).
+    \delta{#}::KroneckerDelta.
+    {B{#}, C{#}}::AntiCommuting.
+    assert(KroneckerDelta.get($\delta$) is not None)
+    assert(KroneckerDelta.get($\delta_{m n}$) is not None)
+    assert(KroneckerDelta.get($\delta^{m}_{n}$) is not None)
+    assert(KroneckerDelta.get($3 \delta_{m n p}$) is not None)
+    assert(KroneckerDelta.get($\delta{x}$) is not None)
+    assert(KroneckerDelta.get($\delta2_{m n}$) is None)
+    assert(KroneckerDelta.get($\epsilon_{m n}$) is None)
+    ex:= C_{m n} B{x} + 2 C_{m n} B;
+    sort_product(ex)
+    assert(ex==$-B{x} C_{m n} - 2 B C_{m n}$)
+    print("Test 08 passed")
+
+test08()

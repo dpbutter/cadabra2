@@ -66,8 +66,8 @@ namespace cadabra {
 			bool match_ext(const Properties&, const Ex::iterator&, Ex_comparator& comp, bool ignore_parent_rel=false, bool ignore_properties=false) const;
 
 			/// Most patterns are a single node which is not a wildcard,
-			/// e.g. the `m` of `{m,n}::Indices`. If this is such a
-			/// pattern, and the node has the same name, whether they
+			/// e.g. the `m` of `{m,n}::Indices`, or accept any child
+			/// nodes, e.g. `\delta{#}`. If this is such a pattern, and the node has the same name, whether they
 			/// match can be decided without a comparator. In that case
 			/// return true and put in `result` what `match` would
 			/// return; otherwise return false.
@@ -80,7 +80,8 @@ namespace cadabra {
 			enum class simple_t {
 				no,       // needs the general matcher
 				symbol,   // single node, not an index
-				index     // single node with a sub- or superscript parent_rel
+				index,    // single node with a sub- or superscript parent_rel
+				any_children // name{#}, matches every node with this name
 				};
 			simple_t simple_;
 		};
