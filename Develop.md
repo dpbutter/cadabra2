@@ -407,6 +407,43 @@ not e.g. `1.0`. Medians, 1-4 runs at a time, output identical to `master`:
 - `flip_sign` only switches the entry for 1 and -1; use it instead of `multiply(..., -1)`.
 - The display code still compares by value; it only runs when something is printed.
 
+## Pattern labels (branch `claude/devel-label`)
+
+Nodes can carry a label: the number of the pattern of the subtree in the `PatternStore` of the
+kernel. A pattern consists of the names of the nodes, with these exceptions: of an index only the
+type counts (the `Indices` set, or "other"), multipliers are left out, and all sums have the same
+pattern, and so have all products. The aim is to skip comparisons of objects whose labels show
+that they cannot match. This is the node map work without the map, and with labels computed on
+request (`kernel.patterns->pattern_of(it)`) instead of after every change.
+
+- **Writing to nodes.** The data of a node can only be read through iterators. Use `set_name`,
+  `set_parent_rel`, `set_bracket`, `flip_parent_rel` or `modify`. The multiplier and `content` can
+  still be changed directly, as labels do not depend on them.
+- **Clearing.** A change clears the labels which depend on the changed node: its own and those above
+  it, up to the first one which is not set or which belongs to a sum or product. This works because
+  a label is only set after those it depends on. All other labels are kept, also when nodes are copied or
+  moved, so a term which is moved around is not labelled again.
+- **Below an index** sums and products do pass on changes, as the type of an index can depend on
+  everything below it.
+- **Properties.** The label contains the generation of the store, which is different for every store
+  and changes with the properties. Older labels, and those of another kernel, are computed again.
+- **Not in the tree walk.** A label of a sum or product says nothing about the labels below it; to
+  have labels on the whole tree, request them for every node.
+- **Checking.** Configure with `-DCADABRA_DEBUG_LABELS=ON`: every step of an algorithm then
+  recomputes all labels and compares. The random test in `test_internals.cc` does so for all operations
+  of `tree.hh`.
+
+Nothing uses the labels yet. Cost (medians, against `claude/devel`; `benchmarking5` is short and
+one step of the clock is 2%):
+
+| script | labels never requested | label of every visited node requested | eager labels and node map |
+|---|---|---|---|
+| `benchmarking5` | +1.9% | +1.9% | |
+| `action2` | +0.6% | +1.7% | +11% |
+| `big2` | -0.7% | +0.7% | +17% |
+| `big3` | +0.3% | +1.7% | +18% |
+| `action3a` | +0.4% | +1.5% | +19% |
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
