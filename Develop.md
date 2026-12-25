@@ -113,7 +113,11 @@ On top of the merges:
 14. **`Ex` has a move constructor.** `std::move` on an `Ex` and a growing `std::vector<Ex>` made full copies before. The
     nodes, state and history move along, and the source is left empty. No measurable gain. Test: "C++: moving an Ex" in
     `core/test_internals.cc`.
-15. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+15. **`cleanup_productlike` compares adjacent factors before it looks up `SelfAntiCommuting`**, instead of after it.
+    They are rarely identical, so nearly all lookups were wasted. All scripts -4% to -5%. The result cannot depend on
+    the order; also compared on 1500 random products. Covered by the existing tests (`tests/algebra.cdb`,
+    `tests/basic.cdb`).
+16. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
     rule was applied wrongly (also on `master`):
     - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
       (`tests/substitute.cdb` test136, there test135);
@@ -183,16 +187,18 @@ at a time:
 | + names for the multipliers 0, 1 and -1 | 3.87 s | 3.79 s | not measured |
 | + index positions in one go | 3.76 s | 3.67 s | not measured |
 | + fewer copies of indices | 3.44 s | 3.44 s | not measured |
-| **+ cheaper copies of trees** | **3.35 s** | **3.35 s** | not measured |
+| + cheaper copies of trees | 3.35 s | 3.35 s | not measured |
+| **+ comparing factors before `SelfAntiCommuting`** | **3.21 s** | **3.26 s** | not measured |
 
-(Last eight rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
+(Last nine rows: measured later, 2 or 3 runs at a time, each against the row above it, which then gave 6.09 s and
 6.45 s, 5.23 s and 5.55 s, 4.58 s and 4.60 s, 4.12 s and 4.10 s, 4.19 s and 4.16 s,
-3.84 s and 3.81 s, 3.77 s and 3.67 s, and 3.45 s both.)
+3.84 s and 3.81 s, 3.77 s and 3.67 s, 3.45 s both,
+and 3.38 s and 3.41 s.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions | fewer copies of indices | cheaper copies of trees |
-|---|---|---|---|---|---|---|---|---|
-| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s | 2.0 s | 2.0 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s | 8.4 s | 8.2 s |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices | replacement map, `name{#}` | children first, multipliers 0, 1 and -1, index positions | fewer copies of indices | cheaper copies of trees | comparing factors before `SelfAntiCommuting` |
+|---|---|---|---|---|---|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s | 2.5 s | 2.2 s | 2.0 s | 2.0 s | 1.9 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s | 10.4 s | 9.1 s | 8.4 s | 8.2 s | 8.0 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
