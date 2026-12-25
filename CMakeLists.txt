@@ -221,6 +221,10 @@ option(ENABLE_FRONTEND    "Enable the UI frontend" ON)
 # Build only the Python module, the packages and the Jupyter
 # integration, for distribution as a PyPI wheel (driven by
 # scikit-build-core through pyproject.toml).
+option(CADABRA_DEBUG_LABELS "Check the pattern labels of expressions after every step of an algorithm (slow)" OFF)
+if(CADABRA_DEBUG_LABELS)
+  add_compile_definitions(CADABRA_DEBUG_LABELS)
+endif()
 option(PYPI_WHEEL "Build only the Python module and Jupyter integration, for a PyPI wheel" OFF)
 if(PYPI_WHEEL)
   message(STATUS "Building for a PyPI wheel (module, packages and Jupyter integration only)")

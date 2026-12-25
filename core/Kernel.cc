@@ -1,4 +1,5 @@
 #include "Kernel.hh"
+#include "PatternStore.hh"
 #include "PreClean.hh"
 #include "Cleanup.hh"
 #include "Parser.hh"
@@ -26,7 +27,8 @@ const std::string Kernel::version = CADABRA_VERSION_FULL;
 const std::string Kernel::build   = CADABRA_VERSION_BUILD;
 
 Kernel::Kernel(bool inject_defaults)
-	: scalar_backend(scalar_backend_t::sympy)
+	: patterns(std::make_unique<PatternStore>(properties))
+	, scalar_backend(scalar_backend_t::sympy)
 	, call_embedded_python_functions(false)
 	, display_fractions(false)
 	, warning_level(warn_t::warning)

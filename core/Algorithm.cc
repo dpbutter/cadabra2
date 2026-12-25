@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "IndexClassifier.hh"
 #include "Storage.hh"
 #include "Props.hh"
+#include "PatternStore.hh"
 #include "Cleanup.hh"
 #include "Exceptions.hh"
 #include "Functional.hh"
@@ -186,7 +187,9 @@ Algorithm::result_t Algorithm::apply_generic(Ex::iterator& it, bool deep, bool r
 			++start;
 			bool cpy=false;
 			if(work==it) cpy=true;
+			debug_check_labels(work);
 			cleanup_dispatch(kernel, tr, work);
+			debug_check_labels(work);
 			if(cpy) it=work;
 			}
 		}
@@ -221,7 +224,9 @@ bool Algorithm::apply_until_stable(Ex::iterator& it)
 			}
 		if(changed) {
 			any=true;
+			debug_check_labels(it);
 			cleanup_dispatch(kernel, tr, it);
+			debug_check_labels(it);
 			}
 		if(it->is_zero()) return any;
 
@@ -231,7 +236,9 @@ bool Algorithm::apply_until_stable(Ex::iterator& it)
 		any=true;
 		if(res==result_t::l_applied)
 			rename_replacement_dummies(it, true);
+		debug_check_labels(it);
 		cleanup_dispatch(kernel, tr, it);
+		debug_check_labels(it);
 		if(it->is_zero()) return any;
 		}
 	}
@@ -261,6 +268,13 @@ bool Algorithm::absorb_zero(const iterator& it, const iterator& child)
 	return false;
 	}
 
+void Algorithm::debug_check_labels(const Ex::iterator& it) const
+	{
+#ifdef CADABRA_DEBUG_LABELS
+	kernel.patterns->debug_check(it);
+#endif
+	}
+
 Algorithm::result_t Algorithm::apply_once(Ex::iterator& it)
 	{
 	// std::cerr << "=== apply_once ===" << std::endl;
@@ -269,7 +283,9 @@ Algorithm::result_t Algorithm::apply_once(Ex::iterator& it)
 			result_t res=apply(it);
 			// std::cerr << "apply algorithm at " << *it->name << std::endl;
 			if(res==result_t::l_applied || res==result_t::l_applied_no_new_dummies) {
+				debug_check_labels(it);
 				cleanup_dispatch(kernel, tr, it);
+				debug_check_labels(it);
 				return res;
 				}
 			}
@@ -317,7 +333,9 @@ Algorithm::result_t Algorithm::apply_deep(Ex::iterator& it)
 #endif
 			iterator work=current;
 			bool work_is_topnode=(work==it);
+			debug_check_labels(work);
 			cleanup_dispatch(kernel, tr, work);
+			debug_check_labels(work);
 			current=work;
 			if(work_is_topnode)
 				it=work;

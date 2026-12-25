@@ -139,6 +139,7 @@ set(LOCAL_SRC_FILES
   ${CMAKE_CURRENT_SOURCE_DIR}/../core/Parser.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/../core/PreClean.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/../core/PreProcessor.cc
+  ${CMAKE_CURRENT_SOURCE_DIR}/../core/PatternStore.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/../core/ProgressMonitor.cc  
   ${CMAKE_CURRENT_SOURCE_DIR}/../core/Props.cc
   ${CMAKE_CURRENT_SOURCE_DIR}/../core/Stopwatch.cc

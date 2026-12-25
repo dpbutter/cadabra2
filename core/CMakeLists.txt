@@ -259,6 +259,7 @@ set(LOCAL_SRC_FILES
   Parser.cc
   PreClean.cc
   PreProcessor.cc
+  PatternStore.cc
   Props.cc
   PythonException.cc
   Stopwatch.cc

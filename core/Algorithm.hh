@@ -228,6 +228,10 @@ namespace cadabra {
 			bool traverse_ldots;
 
 		private:
+			/// In a build with CADABRA_DEBUG_LABELS, check the pattern labels at and below the
+			/// given node, and then set all of them. Otherwise, do nothing.
+			void debug_check_labels(const Ex::iterator&) const;
+
 
 			// Single or deep-scan apply operations. Do not call directly.
 			result_t apply_once(Ex::iterator& it);

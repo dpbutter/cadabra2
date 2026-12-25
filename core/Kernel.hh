@@ -2,6 +2,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include "Props.hh"
 
 /// \ingroup core
@@ -11,6 +12,8 @@
 /// global settings.
 
 namespace cadabra {
+
+	class PatternStore;
 
 	class Kernel {
 		public:
@@ -27,6 +30,9 @@ namespace cadabra {
 
 			
 			Properties properties;
+
+			/// Labels expressions with their pattern, given the properties above.
+			std::unique_ptr<PatternStore> patterns;
 
 			/// Settings.
 			enum class scalar_backend_t { sympy, mathematica } scalar_backend;

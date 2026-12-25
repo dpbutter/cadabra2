@@ -1,6 +1,7 @@
 #pragma once
 
 #include <pybind11/pybind11.h>
+#include "../PatternStore.hh"
 #include "py_ex.hh"
 #include "py_helpers.hh"
 #include "py_kernel.hh"
@@ -19,6 +20,9 @@ namespace cadabra {
 		{
 		Ex::iterator it = ex->begin();
 		if (ex->is_valid(it)) {
+#ifdef CADABRA_DEBUG_LABELS
+			get_kernel_from_scope()->patterns->debug_check(it);
+#endif
 			ProgressMonitor* pm = get_progress_monitor();
 			algo.set_progress_monitor(pm);
 			if(pre_order)
@@ -26,6 +30,10 @@ namespace cadabra {
 			else
 				ex->update_state(algo.apply_generic(it, deep, repeat, depth));
 			call_post_process(*get_kernel_from_scope(), ex);
+#ifdef CADABRA_DEBUG_LABELS
+			if(ex->is_valid(ex->begin()))
+				get_kernel_from_scope()->patterns->debug_check(ex->begin());
+#endif
 			}
 
 		return ex;
