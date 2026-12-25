@@ -728,6 +728,8 @@ tree<T,tree_node_allocator>& tree<T, tree_node_allocator>::operator=(tree<T, tre
 			copy_(other);
 			return *this;
 			}		
+
+		if(other.head->next_sibling==other.feet) return *this; // other tree is empty, and we have been cleared
 		
 		head->next_sibling=other.head->next_sibling;
 		feet->prev_sibling=other.feet->prev_sibling;
