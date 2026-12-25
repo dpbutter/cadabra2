@@ -100,16 +100,20 @@ On top of the merges:
     `action3a` -4%, main script -1%. On `master`, which makes many more copies: main script and `action2` -12%
     (the first two commits alone -4% and -5%).
     - Fix: after a move assignment from an empty tree, the feet node still pointed to the head of the other tree, so
-      that the next `set_head` wrote to freed memory. `Ex::operator=` gets there through `std::swap`. Shown with
-      AddressSanitizer and a `tree<int>`; not known to happen in a calculation.
+      that the next `set_head` wrote to the wrong tree, or to freed memory. `Ex::operator=` gets there through
+      `std::swap`: after `ex=Ex(); ex.set_head(...)`, `ex` did not have the new node. Not known to happen in a
+      calculation.
     - Copying a node no longer makes its top node twice (it was made, and then replaced by a second copy).
     - The head and feet nodes are members of the tree instead of being allocated. `swap(tree&)` relinks the nodes, so a
       saved `end()` now stays with its tree object (nothing in `core` relies on that).
 
-    No test of its own in the repository; `swap`, moves and copies, also with empty trees, were tested separately
-    with AddressSanitizer. The branches for the node map change `tree.hh` too, so expect conflicts there
+    Test: "C++: moving an Ex" in `core/test_internals.cc` (see 14.) covers the fix; `swap`, moves and copies, also with
+    empty trees, were tested separately with AddressSanitizer. The branches for the node map change `tree.hh` too, so expect conflicts there
     (mostly `head->` against `head.`).
-14. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
+14. **`Ex` has a move constructor.** `std::move` on an `Ex` and a growing `std::vector<Ex>` made full copies before. The
+    nodes, state and history move along, and the source is left empty. No measurable gain. Test: "C++: moving an Ex" in
+    `core/test_internals.cc`.
+15. **Two fixes for wildcards in rules**, taken from `claude/pattern-store`. These change results, but only where a
     rule was applied wrongly (also on `master`):
     - what follows a `#` in a rule was not compared: `f(A_{#}, B) -> Q` replaced `f(A_{m}, C)`
       (`tests/substitute.cdb` test136, there test135);
