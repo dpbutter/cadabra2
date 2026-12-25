@@ -353,7 +353,7 @@ Ex::iterator evaluate::handle_factor(sibling_iterator sib, const IndexClassifier
 				while(fi!=ind_free.end()) {
 					Ex value;
 					if(subs.comparator.value_of_index(fi->first, value))
-						repl.append_child(il, value.begin())->fl.parent_rel=str_node::p_none;
+						repl.set_parent_rel(repl.append_child(il, value.begin()), str_node::p_none);
 					auto fiold(fi);
 					while(fi!=ind_free.end() && fiold->first==fi->first)
 						++fi;
@@ -363,7 +363,7 @@ Ex::iterator evaluate::handle_factor(sibling_iterator sib, const IndexClassifier
 				while(fi!=full_ind_free.end()) {
 					Ex value;
 					if(subs.comparator.value_of_index(fi->first, value))
-						repl.append_child(il, value.begin())->fl.parent_rel=str_node::p_none;
+						repl.set_parent_rel(repl.append_child(il, value.begin()), str_node::p_none);
 					auto fiold(fi);
 					while(fi!=full_ind_free.end() && fiold->first==fi->first)
 						++fi;
@@ -389,15 +389,15 @@ Ex::iterator evaluate::handle_factor(sibling_iterator sib, const IndexClassifier
 		sib=dense_factor(sib, ind_free, ind_dummy);
 		}
 	else {
-		merge_component_children(repl.begin());
-
 #ifdef DEBUG
 		DisplayTerminal dt(kernel, repl);
-		std::cerr << "Result for this factor:\n";
+		std::cerr << "Result for this factor (before merging):\n";
 		dt.output(std::cerr);
 		std::cerr << std::endl;
 #endif
+		// Move into the tree first: merge_component_children works on 'tr'.
 		sib = tr.move_ontop(iterator(sib), repl.begin());
+		merge_component_children(sib);
 		}
 
 	return sib;
@@ -435,7 +435,7 @@ Ex::iterator evaluate::dense_factor(iterator it, const IndexClassifier::index_ma
 			// No index property known, or not known which values the index
 			// takes, so keep this index unexpanded.
 			auto val=Ex(fi->second);
-			val.begin()->fl.parent_rel=str_node::parent_rel_t::p_none;
+			val.set_parent_rel(val.begin(), str_node::parent_rel_t::p_none);
 			values.push_back(val);
 			}
 		else {
@@ -477,7 +477,7 @@ Ex::iterator evaluate::dense_factor(iterator it, const IndexClassifier::index_ma
 			il += num;
 			auto ii = iterator(il);
 			auto parent_rel = il->fl.parent_rel;
-			comp.replace(ii, mi[i].begin())->fl.parent_rel=parent_rel;
+			comp.set_parent_rel(comp.replace(ii, mi[i].begin()), parent_rel);
 			++i;
 			++fi;
 			}
@@ -580,7 +580,7 @@ void evaluate::merge_components(iterator it1, iterator it2)
 			assert(*nd->name=="\\equals");
 			auto comma = tr.begin(nd);
 			assert(*comma->name=="\\comma");
-			perm.apply(tr.begin(comma), tr.end(comma));
+			perm.apply(tr, tr.begin(comma), tr.end(comma));
 			return true;
 			});
 
@@ -923,7 +923,7 @@ Ex::iterator evaluate::handle_derivative(iterator it)
 #ifdef DEBUG
 						std::cerr << "fixed" << std::endl;
 #endif
-						eqcopy.insert_subtree(rhs.begin(), tr.child(lhs,d.second))->fl.parent_rel=str_node::p_sub;
+						eqcopy.set_parent_rel(eqcopy.insert_subtree(rhs.begin(), tr.child(lhs,d.second)), str_node::p_sub);
 						done=true;
 						break;
 						}
@@ -931,7 +931,7 @@ Ex::iterator evaluate::handle_derivative(iterator it)
 				// std::cerr << "testing index " << j << " of \n" << Ex(it) << std::endl;
 				if(kernel.properties.get<Coordinate>(tr.child(it, j), true)!=0) {
 					// std::cerr << "Coordinate, so need straight copy" << std::endl;
-					eqcopy.insert_subtree(rhs.begin(), tr.child(it,j))->fl.parent_rel=str_node::p_sub;
+					eqcopy.set_parent_rel(eqcopy.insert_subtree(rhs.begin(), tr.child(it,j)), str_node::p_sub);
 					done=true;
 					}
 				if(!done) {
@@ -950,7 +950,7 @@ Ex::iterator evaluate::handle_derivative(iterator it)
 						++cb_j;
 						}
 					// std::cerr << "cb: " << i << ", " << fromj << std::endl;
-					eqcopy.insert_subtree(rhs.begin(), cb[i][fromj].begin() )->fl.parent_rel=str_node::p_sub;
+					eqcopy.set_parent_rel(eqcopy.insert_subtree(rhs.begin(), cb[i][fromj].begin() ), str_node::p_sub);
 					}
 				}
 			// std::cerr << "----" << std::endl;
@@ -964,7 +964,7 @@ Ex::iterator evaluate::handle_derivative(iterator it)
 				sibs_to_erase.push_back(tr.child(lhs, di.second));
 				}
 			for(auto se: sibs_to_erase)
-				tr.erase(se);
+				eqcopy.erase(se);
 
 			// Now move this replacement expression into the tree.
 
@@ -1325,8 +1325,8 @@ Ex::iterator evaluate::handle_prod(iterator it)
 					if(tr.equal_subtree(ivalue1,ivalue2)) {
 						// Create new merged index value set.
 						Ex ivs("\\equals");
-						auto ivs_lhs = tr.append_child(ivs.begin(), str_node("\\comma"));
-						auto ivs_rhs = tr.append_child(ivs.begin(), str_node(prod_name));
+						auto ivs_lhs = ivs.append_child(ivs.begin(), str_node("\\comma"));
+						auto ivs_rhs = ivs.append_child(ivs.begin(), str_node(prod_name));
 						auto ci = tr.begin(lhs1);
 						int n=0;
 						while(ci!=tr.end(lhs1)) {
@@ -1491,8 +1491,10 @@ Ex::iterator evaluate::handle_prod(iterator it)
 	assert(*it->name=="\\prod" || *it->name=="\\wedge" || *it->name=="\\frac");
 	assert(tr.number_of_children(it)==1);
 	assert(*tr.begin(it)->name=="\\components");
-	tr.begin(it)->fl.bracket=it->fl.bracket;
-	tr.begin(it)->fl.parent_rel=it->fl.parent_rel;
+	tr.modify(tr.begin(it), [&](str_node& n) {
+		n.fl.bracket=it->fl.bracket;
+		n.fl.parent_rel=it->fl.parent_rel;
+		});
 	tr.begin(it)->multiplier=it->multiplier;
 	tr.flatten(it);
 	it=tr.erase(it);

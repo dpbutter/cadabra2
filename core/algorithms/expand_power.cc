@@ -43,7 +43,7 @@ Algorithm::result_t expand_power::apply(iterator& it)
 	// If the current \pow is inside a sum, do not discard the bracket
 	// type on \pow but copy it onto each generated \prod element.
 	if(tr.is_head(it)==false && *tr.parent(it)->name=="\\sum")
-		prodn->fl.bracket=it->fl.bracket;
+		tr.set_bracket(prodn, it->fl.bracket);
 
 	// Two cases:
 	//    (a b c)**2 -> a b c a b c;

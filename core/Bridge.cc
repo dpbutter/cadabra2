@@ -38,7 +38,7 @@ void pull_in(std::shared_ptr<Ex> ex, Kernel *kernel)
 				// FIXME: prepend_children is broken!
 				//				ex->prepend_children(it, ex->begin(topnode_it), ex->end(topnode_it)); // add children of ex
 				multiply(it->multiplier, mult);
-				it->fl.parent_rel=prel;
+				ex->set_parent_rel(it, prel);
 				rr.rename_replacement_dummies(it, false);
 				}
 //			else {

@@ -107,9 +107,9 @@ Algorithm::result_t rename_dummies::apply(iterator& st)
 			if(rmi==repmap.end()) {
 				Ex other_parent_rel(ii);
 				if(other_parent_rel.begin()->fl.parent_rel==str_node::p_super)
-					other_parent_rel.begin()->fl.parent_rel=str_node::p_sub;
+					other_parent_rel.set_parent_rel(other_parent_rel.begin(), str_node::p_sub);
 				else
-					other_parent_rel.begin()->fl.parent_rel=str_node::p_super;
+					other_parent_rel.set_parent_rel(other_parent_rel.begin(), str_node::p_super);
 				rmi=repmap.find(other_parent_rel);
 				}
 			if(rmi==repmap.end()) {

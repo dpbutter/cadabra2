@@ -185,7 +185,7 @@ Algorithm::result_t integrate_by_parts::handle_term(iterator int_it, iterator& i
 					sibling_iterator to  =from;
 					to+=pos;
 					if(std::next(from)!=to)
-						from = tr.wrap(from, to, str_node("\\prod"));
+						from = sum.wrap(from, to, str_node("\\prod"));
 
 					auto der_arg = tr.begin(to);
 					while(der_arg->is_index() && der_arg!=tr.end(to))
@@ -194,11 +194,11 @@ Algorithm::result_t integrate_by_parts::handle_term(iterator int_it, iterator& i
 					if(der_arg==tr.end(to))
 						throw ConsistencyException("integrate_by_parts: Derivative without argument encountered.");
 
-					tr.swap(der_arg, from);
-					tr.swap(to, der_arg);
+					sum.swap(der_arg, from);
+					sum.swap(to, der_arg);
 					flip_sign(t1prod->multiplier);
 					iterator tmp(to);
-					cleanup_dispatch(kernel, tr, tmp);
+					cleanup_dispatch(kernel, sum, tmp);
 
 					// Second term.
 					from=sum.begin(t2prod);
@@ -207,7 +207,7 @@ Algorithm::result_t integrate_by_parts::handle_term(iterator int_it, iterator& i
 					++from;
 					to  =sum.end(t2prod);
 					if(std::next(from)!=to)
-						from = tr.wrap(from, to, str_node("\\prod"));
+						from = sum.wrap(from, to, str_node("\\prod"));
 
 					der_arg = tr.begin(der);
 					while(der_arg->is_index() && der_arg!=tr.end(der))
@@ -216,11 +216,11 @@ Algorithm::result_t integrate_by_parts::handle_term(iterator int_it, iterator& i
 					if(der_arg==tr.end(der))
 						throw ConsistencyException("integrate_by_parts: Derivative without argument encountered.");
 
-					tr.swap(der_arg, from);
-					tr.swap(der, der_arg);
+					sum.swap(der_arg, from);
+					sum.swap(der, der_arg);
 					flip_sign(t2prod->multiplier);
 					tmp=der;
-					cleanup_dispatch(kernel, tr, tmp);
+					cleanup_dispatch(kernel, sum, tmp);
 
 					// Replace the original with the sum.
 					it=tr.move_ontop(it, sum.begin());

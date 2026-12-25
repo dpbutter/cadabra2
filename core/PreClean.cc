@@ -23,7 +23,7 @@ namespace cadabra {
 		return cleanup_dispatch_deep(k, tr, &pre_clean_dispatch);
 		}
 
-	void cleanup_updown(const Kernel&, Ex&, Ex::iterator& st)
+	void cleanup_updown(const Kernel&, Ex& tr, Ex::iterator& st)
 		{
 		std::string rn=*st->name;
 		bool isup=true;
@@ -34,25 +34,24 @@ namespace cadabra {
 
 		//	tr.flatten(st);
 		//	st=tr.erase(st);
-		if(isup) st->fl.parent_rel=str_node::p_super;
-		else     st->fl.parent_rel=str_node::p_sub;
-		st->name=name_set.insert(rn).first;
+		tr.set_parent_rel(st, isup ? str_node::p_super : str_node::p_sub);
+		tr.set_name(st, rn);
 		}
 
-	void cleanup_rational(const Kernel&, Ex&, Ex::iterator& st)
+	void cleanup_rational(const Kernel&, Ex& tr, Ex::iterator& st)
 		{
 		// This is guaranteed to be a string rational, not a float.
 		mpq_class num(*st->name);
 		num.canonicalize();
-		st->name=name_set.insert("1").first;
+		tr.set_name(st, "1");
 		multiply(st->multiplier, num);
 		}
 
-	void cleanup_double(const Kernel&, Ex&, Ex::iterator& st)
+	void cleanup_double(const Kernel&, Ex& tr, Ex::iterator& st)
 		{
 		// This is guaranteed to be a float, not an integer or rational.
 		double num = std::stod(*st->name);
-		st->name=name_set.insert("1").first;
+		tr.set_name(st, "1");
 		multiply(st->multiplier, num);
 		}
 
@@ -75,7 +74,7 @@ namespace cadabra {
 			multiply( tr.append_child(sib, str_node("1"))->multiplier, -1 );
 			++sib;
 			}
-		st->name=name_set.insert("\\prod").first;
+		tr.set_name(st, "\\prod");
 
 
 		//	assert(tr.number_of_children(st)>1);
@@ -125,7 +124,7 @@ namespace cadabra {
 
 	void cleanup_sqrt(const Kernel&, Ex& tr, Ex::iterator& st)
 		{
-		st->name=name_set.insert("\\pow").first;
+		tr.set_name(st, "\\pow");
 		multiply(tr.append_child(st, str_node("1"))->multiplier, multiplier_t(1)/2);
 		}
 
@@ -143,7 +142,7 @@ namespace cadabra {
 		{
 		assert(tr.number_of_children(it)>1); // To guarantee that we have really cleaned up that old stuff.
 
-		it->name=name_set.insert("\\sum").first;
+		tr.set_name(it, "\\sum");
 		Ex::sibling_iterator sit=tr.begin(it);
 
 		// Make sure that all terms have the right sign, and zeroes are removed.
@@ -162,13 +161,15 @@ namespace cadabra {
 		// Single-term situation: remove the \sum.
 		if(tr.number_of_children(it)==0) {
 			zero(it->multiplier);
-			it->name=name_set.insert("1").first;
+			tr.set_name(it, "1");
 			}
 		else {
 			if(tr.number_of_children(it)==1) {
 				sit=tr.begin(it);
-				sit->fl.parent_rel=it->fl.parent_rel;
-				sit->fl.bracket=it->fl.bracket;
+				tr.modify(sit, [&](str_node& n) {
+					n.fl.parent_rel=it->fl.parent_rel;
+					n.fl.bracket=it->fl.bracket;
+					});
 				multiply(sit->multiplier, *it->multiplier);
 				tr.flatten(it);
 				it=tr.erase(it);
@@ -184,7 +185,7 @@ namespace cadabra {
 				++sib;
 				while(sib!=tr.end(it)) {
 					if(sib->fl.parent_rel==str_node::p_super || sib->fl.parent_rel==str_node::p_sub) {
-						it->name=name_set.insert("\\indexbracket").first;
+						tr.set_name(it, "\\indexbracket");
 						return;
 						}
 					++sib;

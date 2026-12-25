@@ -35,8 +35,8 @@ Algorithm::result_t einsteinify::apply(iterator& it)
 	while(dit!=ind_dummy.end()) {
 		if(tree_exact_equal(&kernel.properties, (*dit).first, (*prev).first)) {
 			if(insert_metric) { // put indices down and insert an inverse metric
-				(*dit).second->fl.parent_rel=str_node::p_sub;
-				(*prev).second->fl.parent_rel=str_node::p_sub;
+				tr.set_parent_rel((*dit).second, str_node::p_sub);
+				tr.set_parent_rel((*prev).second, str_node::p_sub);
 				iterator invmet=tr.append_child(it,str_node(metric.begin()->name));
 
 				// get a new dummy index
@@ -46,21 +46,25 @@ Algorithm::result_t einsteinify::apply(iterator& it)
 
 				// relink the indices
 				iterator tmpit=tr.append_child(invmet, (*prev).second);
-				tmpit->fl.bracket=str_node::b_none;
-				tmpit->fl.parent_rel=str_node::p_super;
+				tr.modify(tmpit, [&](str_node& n) {
+					n.fl.bracket=str_node::b_none;
+					n.fl.parent_rel=str_node::p_super;
+					});
 				tmpit=tr.append_child(invmet, dum.begin());
-				tmpit->fl.bracket=str_node::b_none;
-				tmpit->fl.parent_rel=str_node::p_super;
-				tr.replace_index((*dit).second,dum.begin())->fl.parent_rel=str_node::p_sub;
+				tr.modify(tmpit, [&](str_node& n) {
+					n.fl.bracket=str_node::b_none;
+					n.fl.parent_rel=str_node::p_super;
+					});
+				tr.set_parent_rel(tr.replace_index((*dit).second,dum.begin()), str_node::p_sub);
 
 				res=result_t::l_applied;
 				}
 			else {   // raise one index
 				if((*dit).second->fl.parent_rel==(*prev).second->fl.parent_rel) {
 					if((*dit).second->fl.parent_rel==str_node::p_super)
-						(*prev).second->fl.parent_rel=str_node::p_sub;
+						tr.set_parent_rel((*prev).second, str_node::p_sub);
 					else
-						(*prev).second->fl.parent_rel=str_node::p_super;
+						tr.set_parent_rel((*prev).second, str_node::p_super);
 					}
 
 				res=result_t::l_applied;

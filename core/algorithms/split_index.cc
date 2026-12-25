@@ -7,6 +7,19 @@
 
 using namespace cadabra;
 
+namespace {
+	// As Algorithm::node_integer, but for a node of the given tree (the
+	// indices to be replaced live in a working copy, not in the tree the
+	// algorithm acts on).
+	void node_integer_in(Ex& ex, Ex::iterator it, int num)
+		{
+		one(it->multiplier);
+		ex.erase_children(it);
+		ex.set_name(it, "1");
+		multiply(it->multiplier, num);
+		}
+	}
+
 split_index::split_index(const Kernel& k, Ex& tr, Ex& triple)
 	: Algorithm(k, tr), part1_class(0), part2_class(0),
 	  part1_coord(0), part2_coord(0), part1_is_number(false), part2_is_number(false)
@@ -97,15 +110,15 @@ Algorithm::result_t split_index::apply(iterator& it)
 				IndexClassifier::index_map_t::iterator current=prs;
 				while(current!=ind_dummy.end() && tree_exact_equal(&kernel.properties, (*prs).first,(*current).first,true)) {
 					if(part1_is_number) {
-						node_integer(current->second, num1);
+						node_integer_in(workcopy, current->second, num1);
 						//						(*prs).second->name=name_set.insert(to_string(num1)).first;
 						}
 					else if(part1_coord) {
-						(*current).second=tr.replace_index((*current).second, part1_coord_node, true);
+						(*current).second=workcopy.replace_index((*current).second, part1_coord_node, true);
 						}
 					else {
 						//						txtout << "going to replace" << std::endl;
-						(*current).second=tr.replace_index((*current).second, dum1.begin(), true);
+						(*current).second=workcopy.replace_index((*current).second, dum1.begin(), true);
 						//						txtout << "replaced" << std::endl;
 						}
 					// Important: restoring (*prs).second in the line above.
@@ -117,13 +130,13 @@ Algorithm::result_t split_index::apply(iterator& it)
 					dum2=ic.get_dummy(part2_class, it);
 				while(current!=ind_dummy.end() && tree_exact_equal(&kernel.properties, (*prs).first,(*current).first,true)) {
 					if(part2_is_number) {
-						node_integer(current->second, num2);
+						node_integer_in(workcopy, current->second, num2);
 						//						(*prs).second->name=name_set.insert(to_string(num2)).first;
 						}
 					else if(part2_coord) {
-						(*current).second=tr.replace_index((*current).second, part2_coord_node, true);
+						(*current).second=workcopy.replace_index((*current).second, part2_coord_node, true);
 						}
-					else tr.replace_index((*current).second,dum2.begin(), true);
+					else workcopy.replace_index((*current).second,dum2.begin(), true);
 					++current;
 					}
 				rep.append_child(rep.begin(), workcopy.begin());

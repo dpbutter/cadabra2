@@ -54,7 +54,7 @@ bool eliminate_converter::handle_one_index(index_iterator ind1, index_iterator i
 	auto locs= ind_dummy.equal_range(Ex(ind1)); 
 	int num1=std::distance(locs.first, locs.second);
 	Ex other(ind1);
-	other.begin()->flip_parent_rel(); 
+	other.flip_parent_rel(other.begin());
 	locs = ind_dummy.equal_range(other);
 	int num2=std::distance(locs.first, locs.second);
 
@@ -72,7 +72,7 @@ bool eliminate_converter::handle_one_index(index_iterator ind1, index_iterator i
 #ifdef DEBUG
 						std::cerr << "Eliminate regardless" << std::endl;
 #endif
-						tr.move_ontop(locs.first->second, iterator(ind2))->fl.parent_rel=ind2->fl.parent_rel;;
+						tr.set_parent_rel(tr.move_ontop(locs.first->second, iterator(ind2)), ind2->fl.parent_rel);
 						fit=tr.erase(fit);
 						replaced=true;
 						}
@@ -84,7 +84,7 @@ bool eliminate_converter::handle_one_index(index_iterator ind1, index_iterator i
 						sibling_iterator prefit=tr.begin(objs);
 						while(prefit!=tr.end(objs)) {
 							if(subtree_equal(&kernel.properties, prefit, par, -1, false)) {
-								tr.move_ontop(locs.first->second, iterator(ind2))->fl.parent_rel=ind2->fl.parent_rel;;
+								tr.set_parent_rel(tr.move_ontop(locs.first->second, iterator(ind2)), ind2->fl.parent_rel);
 								fit=tr.erase(fit);
 								replaced=true;
 								break;

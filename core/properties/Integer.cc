@@ -22,11 +22,11 @@ bool Integer::parse(Kernel& kernel, keyval_t& keyvals)
 		to  =Ex(Ex::child(kv->second.begin(), 1));
 
 		Ex::iterator sm=difference.set_head(str_node("\\sum"));
-		difference.append_child(sm, to.begin())->fl.bracket=str_node::b_round;
+		difference.set_bracket(difference.append_child(sm, to.begin()), str_node::b_round);
 		Ex::iterator term2=difference.append_child(sm, from.begin());
 		flip_sign(term2->multiplier);
-		term2->fl.bracket=str_node::b_round;
-		difference.append_child(sm, str_node("1"))->fl.bracket=str_node::b_round;
+		difference.set_bracket(term2, str_node::b_round);
+		difference.set_bracket(difference.append_child(sm, str_node("1")), str_node::b_round);
 
 		Ex::sibling_iterator sib=difference.begin(sm);
 		while(sib!=difference.end(sm)) {

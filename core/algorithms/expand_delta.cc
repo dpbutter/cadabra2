@@ -157,7 +157,7 @@ Algorithm::result_t expand_delta::apply(iterator& st)
 // FIXME: replace with progress indicator
 //		if(permnum%10000==0)
 //			std::cerr << "permutation " << permnum << std::endl;
-		iterator prod=tr.append_child(sum, str_node("\\prod"));
+		iterator prod=rep.append_child(sum, str_node("\\prod"));
 		int sgn=combin::ordersign(ci[permnum].begin(), ci[permnum].end(),
 		                          ci.original.begin(), ci.original.end());
 		multiplier_t mult=multiplier_t(ci.multiplier(permnum))/multiplier_t(combin::fact((unsigned long)ci.original.size()))*sgn;
@@ -167,13 +167,13 @@ Algorithm::result_t expand_delta::apply(iterator& st)
 		multiply(prod->multiplier, *st->multiplier);
 		sibling_iterator ind=tr.begin(st);
 		for(unsigned int pairnum=0; pairnum<ci.original.size(); ++pairnum) {
-			iterator delta=tr.append_child(prod, str_node(st->name));//"\\delta"));
+			iterator delta=rep.append_child(prod, str_node(st->name));//"\\delta"));
 			if(permute_second_set)
-				tr.append_child(delta, (iterator)(ind));
-			tr.append_child(delta, ci[permnum][pairnum].begin());
+				rep.append_child(delta, (iterator)(ind));
+			rep.append_child(delta, ci[permnum][pairnum].begin());
 			++ind;
 			if(!permute_second_set)
-				tr.append_child(delta, (iterator)(ind));
+				rep.append_child(delta, (iterator)(ind));
 			++ind;
 			}
 		}

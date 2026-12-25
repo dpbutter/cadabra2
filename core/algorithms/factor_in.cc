@@ -153,7 +153,7 @@ Algorithm::result_t factor_in::apply(iterator& it)
 				prefacprod->multiplier=thisbin1->second->multiplier;
 				switch(prefac.number_of_children(prefacprod)) {
 					case 0:
-						prefacprod->name=name_set.insert("1").first;
+						prefac.set_name(prefacprod, name_set.insert("1").first);
 						break;
 					case 1:
 						multiply(prefac.begin(prefacprod)->multiplier, *(prefacprod->multiplier));
@@ -182,9 +182,10 @@ Algorithm::result_t factor_in::apply(iterator& it)
 					//					txtout << "found match" << std::endl;
 					assert(prefactors.count(thisbin1->second)>0);
 					assert(prefactors.count(thisbin2->second)>0);
-					iterator sumhead1=prefactors[thisbin1->second].begin();
+					Ex& prefac1=prefactors[thisbin1->second];
+					iterator sumhead1=prefac1.begin();
 					iterator sumhead2=prefactors[thisbin2->second].begin();
-					tr.reparent(sumhead1,tr.begin(sumhead2),tr.end(sumhead2));
+					prefac1.reparent(sumhead1,tr.begin(sumhead2),tr.end(sumhead2));
 					//					txtout << "reparented" << std::endl;
 					zero((*thisbin2).second->multiplier);
 					prefactors.erase(thisbin2->second);
@@ -252,8 +253,10 @@ Algorithm::result_t factor_in::apply(iterator& it)
 
 	// If there is only one term in the sum left, flatten the tree.
 	if(tr.number_of_children(it)==1) {
-		tr.begin(it)->fl.bracket=it->fl.bracket;
-		tr.begin(it)->fl.parent_rel=it->fl.parent_rel;
+		tr.modify(tr.begin(it), [&](str_node& n) {
+			n.fl.bracket=it->fl.bracket;
+			n.fl.parent_rel=it->fl.parent_rel;
+			});
 		tr.flatten(it);
 		it=tr.erase(it);
 		}

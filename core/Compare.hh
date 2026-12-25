@@ -28,17 +28,17 @@ namespace cadabra {
 			repl_t op;
 
 			// Apply the operation only when needed.
-			Ex resolve()  const noexcept {
-				Ex ret {it};
+			Ex resolve()  const {
+				Ex ret(it);
 				switch(op) {
 					case repl_t::erase_children:
 						ret.erase_children(ret.begin());
 						break;
 					case repl_t::flip_parent_rel:
-						ret.begin()->flip_parent_rel();
+						ret.flip_parent_rel(ret.begin());
 						break;
 					case repl_t::erase_parent_rel:
-						ret.begin()->fl.parent_rel = str_node::parent_rel_t::p_none;
+						ret.set_parent_rel(ret.begin(), str_node::parent_rel_t::p_none);
 						break;
 					case repl_t::same:
 						break;
@@ -302,6 +302,7 @@ namespace cadabra {
 			/// 'substitute'.
 
 			void    set_value_matches_index(bool);
+			bool    get_value_matches_index() const;
 
 			/// Match two subtrees taking into account symbol
 			/// properties. 'i1' can be a pattern.

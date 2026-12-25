@@ -64,7 +64,7 @@ Algorithm::result_t young_project_tensor::apply(iterator& it)
 				dst_fd+=sym.original[j];
 				//			txtout << *src_fd->name  << std::endl;
 				//			txtout << *dst_fd->name  << std::endl;
-				dst_fd->name=src_fd->name;
+				repfac.set_name(dst_fd, src_fd->name);
 				}
 			multiply(repfac.begin()->multiplier, sym.signature(i));
 			multiply(repfac.begin()->multiplier, tb->get_tab(kernel.properties, tr, it, 0).projector_normalisation());
@@ -137,14 +137,14 @@ Algorithm::result_t young_project_tensor::apply(iterator& it)
 
 				Ex dum=ic.get_dummy(ind, &one, &two, &three, &four, &added_dummies);
 				repfac.append_child(epsit, iterator(iit)); // move index to eps
-				iterator repind=rep.replace_index(iterator(iit), dum.begin()); // replace index on tens
+				iterator repind=repfac.replace_index(iterator(iit), dum.begin()); // replace index on tens
 				added_dummies.insert(IndexClassifier::index_map_t::value_type(dum, repind));
 				}
 			// Now insert the new dummies in the epsilon.
 			IndexClassifier::index_map_t::iterator adi=added_dummies.begin();
 			while(adi!=added_dummies.end()) {
 				iterator ni=repfac.append_child(epsit, adi->first.begin());
-				ni->fl.parent_rel=str_node::p_sub;
+				repfac.set_parent_rel(ni, str_node::p_sub);
 				++adi;
 				}
 			added_dummies.clear();

@@ -571,6 +571,11 @@ namespace cadabra {
 		{
 		}
 
+	bool Ex_comparator::get_value_matches_index() const
+		{
+		return value_matches_index;
+		}
+
 	void Ex_comparator::set_value_matches_index(bool v)
 		{
 		value_matches_index=v;
@@ -762,7 +767,7 @@ namespace cadabra {
 					cmp = subtree_compare(&properties, new_loc->second, {two, Lazy_Ex::repl_t::erase_children}, -2);
 					}
 				DEBUGLN(std::cerr << " pattern " << two
-						<< " should be " << (*loc).second.begin()
+						<< " should be " << new_loc->second.resolve()
 						<< " because that's what " << one
 						<< " was set to previously; result " << cmp << std::endl;  );
 					
@@ -915,7 +920,7 @@ namespace cadabra {
 
 				DEBUGLN( std::cerr << "Replacement map is now:" << std::endl; 
 						 for(auto& rule: replacement_map)
-							 std::cerr << "* " << rule.first << " -> " << rule.second << std::endl;
+							 std::cerr << "* " << rule.first.resolve() << " -> " << rule.second.resolve() << std::endl;
 						 );
 						 
 				}

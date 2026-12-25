@@ -243,7 +243,7 @@ NTensor NEvaluator::evaluate()
 						Ex no_multiplier(it);
 						auto mult = *it->multiplier;
 						one( no_multiplier.begin()->multiplier );
-						no_multiplier.begin()->fl.parent_rel = str_node::p_none;
+						no_multiplier.set_parent_rel(no_multiplier.begin(), str_node::p_none);
 						if(var.variable == no_multiplier) {
 #ifdef DEBUG
 							std::cerr << "found " << *(no_multiplier.begin()->name) << " with multiplier "
@@ -347,7 +347,7 @@ void NEvaluator::find_variable_locations()
 			Ex no_multiplier(it);
 			auto mult = *it->multiplier;
 			one( no_multiplier.begin()->multiplier );
-			no_multiplier.begin()->fl.parent_rel = str_node::p_none;
+			no_multiplier.set_parent_rel(no_multiplier.begin(), str_node::p_none);
 			if(var.variable == no_multiplier)
 				var.locations.push_back(it);
 			++it;

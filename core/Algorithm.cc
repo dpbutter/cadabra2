@@ -453,7 +453,7 @@ void Algorithm::propagate_zeroes(post_order_iterator& it, const iterator& topnod
 			tr.erase(it);
 			iterator singlearg=tr.begin(walk);
 			if(singlearg!=tr.end(walk)) {
-				singlearg->fl.bracket=walk->fl.bracket; // to remove brackets of the sum
+				tr.set_bracket(singlearg, walk->fl.bracket); // to remove brackets of the sum
 				if(*tr.parent(walk)->name=="\\prod") {
 					multiply(tr.parent(walk)->multiplier, *singlearg->multiplier);
 					cadabra::one(singlearg->multiplier);
@@ -469,8 +469,10 @@ void Algorithm::propagate_zeroes(post_order_iterator& it, const iterator& topnod
 		}
 	else {
 		iterator nn=tr.insert_after(it, str_node("1"));
-		nn->fl.parent_rel=it->fl.parent_rel;
-		nn->fl.bracket=it->fl.bracket;
+		tr.modify(nn, [&](str_node& n) {
+			n.fl.parent_rel=it->fl.parent_rel;
+			n.fl.bracket=it->fl.bracket;
+			});
 		it=tr.erase(it);
 		zero(it->multiplier);
 		}
@@ -522,21 +524,21 @@ void Algorithm::node_zero(iterator it)
 	{
 	::zero(it->multiplier);
 	tr.erase_children(it);
-	it->name=name_set.insert("1").first;
+	tr.set_name(it, "1");
 	}
 
 void Algorithm::node_one(iterator it)
 	{
 	::one(it->multiplier);
 	tr.erase_children(it);
-	it->name=name_set.insert("1").first;
+	tr.set_name(it, "1");
 	}
 
 void Algorithm::node_integer(iterator it, int num)
 	{
 	::one(it->multiplier);
 	tr.erase_children(it);
-	it->name=name_set.insert("1").first;
+	tr.set_name(it, "1");
 	::multiply(it->multiplier, num);
 	}
 
@@ -807,7 +809,7 @@ bool Algorithm::rename_replacement_dummies(iterator two, bool still_inside_algo)
 		assert(dums);
 		Ex relabel
 		   =ic.get_dummy(dums, &ind_dummy_full, &ind_dummy, &ind_free_full, &ind_free, &newly_generated);
-		relabel.begin()->fl.parent_rel=it->second->fl.parent_rel;
+		relabel.set_parent_rel(relabel.begin(), it->second->fl.parent_rel);
 		newly_generated.emplace(relabel, (*it).second);
 		do {
 			tr.replace_index((*it).second, relabel.begin(), true);
@@ -829,7 +831,7 @@ bool Algorithm::rename_replacement_dummies(iterator two, bool still_inside_algo)
 		assert(dums);
 		Ex relabel
 		   =ic.get_dummy(dums, &ind_dummy_full, &ind_dummy, &ind_free_full, &ind_free, &newly_generated);
-		relabel.begin()->fl.parent_rel=it->second->fl.parent_rel;
+		relabel.set_parent_rel(relabel.begin(), it->second->fl.parent_rel);
 		newly_generated.emplace(relabel, (*it).second);
 		do {
 			tr.replace_index((*it).second, relabel.begin(), true);
@@ -1088,8 +1090,10 @@ std::set<Ex, tree_exact_less_obj> Algorithm::dependencies(iterator it, bool incl
 	if(cd) {
 		if(include_derivatives_of || derivative_acts_on(it)==false) {
 			Ex cpy(it);
-			cpy.begin()->fl.bracket=str_node::b_none;
-			cpy.begin()->fl.parent_rel=str_node::p_none;
+			cpy.modify(cpy.begin(), [](str_node& n) {
+				n.fl.bracket=str_node::b_none;
+				n.fl.parent_rel=str_node::p_none;
+				});
 			one(cpy.begin()->multiplier);
 			ret.insert(cpy);
 			}
@@ -1108,8 +1112,10 @@ std::set<Ex, tree_exact_less_obj> Algorithm::dependencies(iterator it, bool incl
 			if(cd) {
 				if(include_derivatives_of || derivative_acts_on(nd)==false) {
 					Ex cpy(nd);
-					cpy.begin()->fl.bracket=str_node::b_none;
-					cpy.begin()->fl.parent_rel=str_node::p_none;
+					cpy.modify(cpy.begin(), [](str_node& n) {
+						n.fl.bracket=str_node::b_none;
+						n.fl.parent_rel=str_node::p_none;
+						});
 					one(cpy.begin()->multiplier);
 					ret.insert(cpy);
 					}
@@ -1138,8 +1144,10 @@ std::set<Ex, tree_exact_less_obj> Algorithm::dependencies(iterator it, bool incl
 		cadabra::do_list(deps, deps.begin(), [&](Ex::iterator nd) {
 			if(include_derivatives_of || derivative_acts_on(nd)==false) {
 				Ex cpy(nd);
-				cpy.begin()->fl.bracket=str_node::b_none;
-				cpy.begin()->fl.parent_rel=str_node::p_none;
+				cpy.modify(cpy.begin(), [](str_node& n) {
+					n.fl.bracket=str_node::b_none;
+					n.fl.parent_rel=str_node::p_none;
+					});
 				ret.insert(cpy);
 				}
 			return true;

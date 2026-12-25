@@ -45,7 +45,7 @@ namespace cadabra {
 			if(it->is_zero() && (tr.number_of_children(it)!=0 || *it->name!="1")) {
 				cadabra::zero(it->multiplier);
 				tr.erase_children(it);
-				it->name=name_set.insert("1").first;
+				tr.set_name(it, "1");
 				// once we hit zero, there is nothing to simplify anymore
 				break;
 				}
@@ -170,13 +170,13 @@ namespace cadabra {
 		if(*arg->name=="1") {
 			if(arg->multiplier==rat_one) { // 1**anything = 1
 				tr.erase_children(it);
-				it->name=name_set.insert("1").first;
+				tr.set_name(it, "1");
 				return true;
 				}
 			if(*exp->name=="1" && exp->multiplier==rat_minus_one) {    // Turn (numerical)**(-1) into a multiplier.
 				multiply(it->multiplier, multiplier_t(1)/(*arg->multiplier));
 				tr.erase_children(it);
-				it->name = name_set.insert("1").first;
+				tr.set_name(it, "1");
 				return true;
 				}
 			}
@@ -354,8 +354,10 @@ namespace cadabra {
 
 		if(tr.number_of_children(it)==1) { // i.e. from '3*4*7*a*9'
 			ret=true;
-			tr.begin(it)->fl.bracket=it->fl.bracket;
-			tr.begin(it)->fl.parent_rel=it->fl.parent_rel;
+			tr.modify(tr.begin(it), [&](str_node& n) {
+				n.fl.bracket=it->fl.bracket;
+				n.fl.parent_rel=it->fl.parent_rel;
+				});
 			tr.begin(it)->multiplier=it->multiplier;
 			tr.flatten(it);
 			it=tr.erase(it);
@@ -363,7 +365,7 @@ namespace cadabra {
 			}
 		else if(tr.number_of_children(it)==0) {   // i.e. from '3*4*7*9'
 			ret=true;
-			it->name=name_set.insert("1").first;
+			tr.set_name(it, "1");
 			}
 
 
@@ -519,7 +521,7 @@ namespace cadabra {
 					++tmp;
 					while(terms!=tr.end(facs)) {
 						multiply(terms->multiplier,*facs->multiplier);
-						terms->fl.bracket=btype_par;
+						tr.set_bracket(terms, btype_par);
 						++terms;
 						}
 					ret=true;
@@ -869,7 +871,7 @@ namespace cadabra {
 				//			::one(it->multiplier);
 				tr.erase_children(it);
 				ret=true;
-				it->name=name_set.insert("1").first;
+				tr.set_name(it, "1");
 				}
 			}
 
@@ -917,7 +919,7 @@ namespace cadabra {
 		
 		// All siblings are lists. Join them together into one
 		// long list.
-		it->name = name_set.insert("\\comma").first;
+		tr.set_name(it, "\\comma");
 		sib=tr.begin(it);
 		while(sib!=tr.end(it)) {
 			auto nxt = sib;

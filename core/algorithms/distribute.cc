@@ -52,7 +52,7 @@ Algorithm::result_t distribute::apply(iterator& prod)
 		std::string sumname=*(*facs).name;
 		if(sumname=="\\sum" || sumname=="\\oplus") {
 			sibling_iterator se=rep.begin(top);
-			rep.begin()->name=facs->name;
+			rep.set_name(rep.begin(), facs->name);
 			// "se" iterates over all nodes in the replacement \sum
 			while(se!=rep.end(top)) {
 				if(interrupted)
@@ -75,7 +75,7 @@ Algorithm::result_t distribute::apply(iterator& prod)
 					multiply(dup->multiplier,*facs->multiplier);
 					one(newfact->multiplier);
 					// make this child inherit the bracket from the sum node
-					newfact->fl.bracket=facs->fl.bracket;
+					termrep.set_bracket(newfact, facs->fl.bracket);
 					//					newfact->fl.bracket=str_node::b_none;
 					++sumch;
 					}

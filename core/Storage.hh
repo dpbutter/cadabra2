@@ -41,6 +41,7 @@ namespace cadabra {
 
 	class NTensor;
 	class NInterpolatingFunction;
+	class PatternStore;
 
 	typedef Multiplier              multiplier_t;
 	typedef std::set<std::string>   nset_t;
@@ -84,12 +85,16 @@ namespace cadabra {
 			bool operator<(const str_node&) const;
 
 			nset_t::iterator name;
-			rset_t::iterator multiplier;
+
+			/// The label of a node (see `node_label`) does not depend on the multiplier, so it
+			/// can be changed directly through an iterator.
+			mutable rset_t::iterator multiplier;
 
 			// Special content which does not fit the AST structure, but still needs to
 			// sit in the tree, is stored in the form of a shared pointer to data outside
 			// the tree. If there is nothing, the std::monostate is set.
-			std::variant<std::monostate,
+			// Like the multiplier, this has no influence on the label.
+			mutable std::variant<std::monostate,
 							 std::shared_ptr<NTensor>,
 							 std::shared_ptr<NInterpolatingFunction>
 							 > content;
@@ -142,7 +147,7 @@ namespace cadabra {
 			bool is_indexplus_wildcard() const; // ?+ in sub/super
 			bool is_numbered_symbol() const;  //  [a-zA-Z]+[0-9]+
 
-			nset_t::iterator name_only();
+			nset_t::iterator name_only() const;
 
 			static bool compare_names_only(const str_node&, const str_node&);
 			static bool compare_name_brack_par(const str_node&, const str_node&);
@@ -168,6 +173,34 @@ namespace cadabra {
 	/// properties of patterns in it, which this class does _not_
 	/// contain. All property dependent algorithms acting on Ex
 	/// objects are in Algorithm.hh.
+
+	/// \ingroup core
+	///
+	/// Label of a node in an `Ex`: tells which pattern in the `PatternStore` of a kernel the
+	/// subtree at the node has, i.e. the names of all nodes, except that of indices only the
+	/// type counts, and that all sums have the same pattern, and all products as well. Use
+	/// `PatternStore::pattern_of` to get it; the label here can be missing or outdated.
+
+	class node_label {
+		public:
+			bool is_set() const           { return stamp!=0; }
+			bool ignores_children() const { return (stamp & 1)!=0; }
+			void clear()                  { stamp=0; }
+
+		private:
+			friend class PatternStore;
+			uint32_t id=0;     // number of the pattern in the store
+			uint32_t stamp=0;  // twice the generation of the store, plus one for sums and products; 0 if not set
+		};
+
+	}
+
+template<>
+struct tree_label<cadabra::str_node> {
+	typedef cadabra::node_label type;
+};
+
+namespace cadabra {
 
 //	typedef tree<str_node, std::pmr::polymorphic_allocator<tree_node_<str_node>>> cdb_tree;
 //	extern std::pmr::polymorphic_allocator<tree_node_<str_node>> alloc;
@@ -325,6 +358,18 @@ namespace cadabra {
 			/// things that require property information.
 
 			bool operator==(const Ex& other) const;
+
+			/// Change the name, parent relation or bracket type of a node. The data of a node can
+			/// only be read through iterators; these functions, and `modify`, clear the labels
+			/// which are no longer valid.
+			static void set_name(const iterator_base&, nset_t::iterator);
+			/// As above, looking up the string in `name_set`.
+			static void set_name(const iterator_base&, const std::string&);
+			static void set_parent_rel(const iterator_base&, str_node::parent_rel_t);
+			static void set_bracket(const iterator_base&, str_node::bracket_t);
+			/// Change the parent relation from sub to super and vice versa (throws an error
+			/// when the node is not an index).
+			static void flip_parent_rel(const iterator_base&);
 
 			/// Push a copy of the current Storstate of the expression onto the
 			/// history stack.  Also pushes a set of paths to terms which

@@ -53,7 +53,7 @@ bool decompose_product::can_apply(iterator it)
 								// Strip off the parent rel because Integer properties are
 								// declared as {m,n,p}::Integer, not {_m, _n, _p}::Integer.
 								Ex index(index_iterator::begin(kernel.properties, fc));
-								index.begin()->fl.parent_rel=str_node::p_none;
+								index.set_parent_rel(index.begin(), str_node::p_none);
 								const Integer *itg=
 								   kernel.properties.get<Integer>( index.begin(), true );
 								if(itg) {
@@ -201,7 +201,7 @@ Algorithm::result_t decompose_product::apply(iterator& it)
 		///		++ntt; ++ntt; ++ntt;
 
 		//		txtout << "another tableau" << std::endl;
-		young_project yp(kernel, tr);
+		young_project yp(kernel, rep); // acts on the copy in 'rep'
 		yp.tab=(*ntt);
 
 		//		if(getenv("SMART"))
@@ -247,7 +247,7 @@ Algorithm::result_t decompose_product::apply(iterator& it)
 		++ntt;
 	}
 
-	rep.begin()->name=name_set.insert("\\sum").first;
+	rep.set_name(rep.begin(), name_set.insert("\\sum").first);
 
 	it=tr.replace(it, rep.begin());
 
@@ -286,7 +286,7 @@ void decompose_product::project_onto_initial_symmetries(Ex& rep, iterator rr, yo
 	sibling_iterator term=rep.begin(rr);
 	while(term!=rep.end(rr)) {
 		// Setup the tableau for initial-tensor projection.
-		young_project ypinitial(kernel, tr);
+		young_project ypinitial(kernel, rep); // acts on terms in 'rep'
 		ypinitial.tab.copy_shape(thetab);
 		numtab_t::iterator tabit=ypinitial.tab.begin();
 		numtab_t::const_iterator origtabit=thetab.begin();

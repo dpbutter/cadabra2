@@ -48,7 +48,7 @@ void RiemannTensor::validate(Kernel& kernel, std::shared_ptr<Ex> pat) const
 	std::shared_ptr<Ex> ex_other = std::make_shared<Ex>(pat->begin());
 	Ex::sibling_iterator sib=ex_other->begin(ex_other->begin());
 	while(sib!=ex_other->end(ex_other->begin())) {
-		sib->fl.parent_rel = (upper==4 ? str_node::p_sub : str_node::p_super);
+		ex_other->set_parent_rel(sib, upper==4 ? str_node::p_sub : str_node::p_super);
 		++sib;
 		}
 	kernel.properties.master_insert(*ex_other, new RiemannTensor());

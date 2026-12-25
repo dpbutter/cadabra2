@@ -157,7 +157,7 @@ Algorithm::result_t expand::apply(iterator& it)
 	while(sib!=tr.end(prod)) {
 		int tmp;
 		auto impi=kernel.properties.get_with_pattern<ImplicitIndex>(sib, tmp, "");
-		sib->fl.bracket=str_node::b_none;
+		tr.set_bracket(sib, str_node::b_none);
 		if(impi.first) {
 			const Matrix *mat=kernel.properties.get<Matrix>(sib);
 			sibling_iterator origobj=sib;
@@ -166,14 +166,14 @@ Algorithm::result_t expand::apply(iterator& it)
 				sib=tr.wrap(sib, str_node("\\indexbracket"));
 			if(dum.size()>0) {
 				iterator tmpit=tr.append_child((iterator)(sib), dum.begin());
-				tmpit->fl.bracket=str_node::b_none;
+				tr.set_bracket(tmpit, str_node::b_none);
 				if(check_pos) {
 					Ex::iterator eform=impi.first->explicit_form.begin();
 					Ex::iterator iform=impi.second->obj.begin();
 					index_iterator ch=nth_implicit_index(eform, iform, 1);
-					tmpit->fl.parent_rel=ch->fl.parent_rel;
+					tr.set_parent_rel(tmpit, ch->fl.parent_rel);
 					}
-				else tmpit->fl.parent_rel=str_node::p_sub;
+				else tr.set_parent_rel(tmpit, str_node::p_sub);
 				}
 
 			if(mat) { // two-index object
@@ -188,28 +188,28 @@ Algorithm::result_t expand::apply(iterator& it)
 				else {
 					dum=ic.get_dummy(dums, sib);
 					iterator tmpit=tr.append_child((iterator)(sib), dum.begin());
-					tmpit->fl.bracket=str_node::b_none;
+					tr.set_bracket(tmpit, str_node::b_none);
 					if(check_pos) {
 						Ex::iterator eform=impi.first->explicit_form.begin();
 						Ex::iterator iform=impi.second->obj.begin();
 						index_iterator ch=nth_implicit_index(eform, iform, 2);
-						tmpit->fl.parent_rel=ch->fl.parent_rel;
+						tr.set_parent_rel(tmpit, ch->fl.parent_rel);
 						}
-					else tmpit->fl.parent_rel=str_node::p_sub;
+					else tr.set_parent_rel(tmpit, str_node::p_sub);
 					}
 				}
 			else {   // one-index object
 				if(origobj==ii_first) {
 					dum=ic.get_dummy(dums, sib);
 					iterator tmpit=tr.append_child((iterator)(sib), dum.begin());
-					tmpit->fl.bracket=str_node::b_none;
+					tr.set_bracket(tmpit, str_node::b_none);
 					if(check_pos) {
 						Ex::iterator eform=impi.first->explicit_form.begin();
 						Ex::iterator iform=impi.second->obj.begin();
 						index_iterator ch=nth_implicit_index(eform, iform, 1);
-						tmpit->fl.parent_rel=ch->fl.parent_rel;
+						tr.set_parent_rel(tmpit, ch->fl.parent_rel);
 						}
-					else tmpit->fl.parent_rel=str_node::p_sub;
+					else tr.set_parent_rel(tmpit, str_node::p_sub);
 					}
 				else dum.clear();
 				}
@@ -218,7 +218,7 @@ Algorithm::result_t expand::apply(iterator& it)
 		else ++sib;
 		}
 
-	it->name=name_set.insert("\\prod").first;
+	tr.set_name(it, name_set.insert("\\prod").first);
 	cleanup_dispatch(kernel, tr, it);
 
 	return result_t::l_applied;

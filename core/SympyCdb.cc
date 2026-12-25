@@ -176,7 +176,7 @@ cadabra::Ex sympy::SympyBridge::convert(pybind11::handle obj)
 					pybind11::tuple py_vars_tuple = pybind11::reinterpret_borrow<pybind11::tuple>(py_vars);
 					size_t num = pybind11::len(py_vars_tuple);
 					for(size_t i=0; i<num; ++i) {
-						ex_der.append_child(ex_der.begin(), convert(py_vars_tuple[i]).begin())->fl.parent_rel=str_node::p_sub;
+						ex_der.set_parent_rel(ex_der.append_child(ex_der.begin(), convert(py_vars_tuple[i]).begin()), str_node::p_sub);
 						}
 
 					return ex_der;
@@ -318,7 +318,7 @@ cadabra::Ex sympy::SympyBridge::convert(pybind11::handle obj)
 				Ex ex_fun(type_name);
 				pybind11::object py_args = obj.attr("args");
 				for(pybind11::handle py_arg: py_args) {
-					ex_fun.append_child(ex_fun.begin(), convert(py_arg).begin())->fl.bracket=str_node::b_none;
+					ex_fun.set_bracket(ex_fun.append_child(ex_fun.begin(), convert(py_arg).begin()), str_node::b_none);
 					}
 				return ex_fun;
 				}
@@ -453,7 +453,7 @@ Ex::iterator sympy::apply(const Kernel& kernel, Ex& ex, Ex::iterator& it, const 
 #endif
 	str_node::parent_rel_t pr = it->fl.parent_rel;
 	it = ex.move_ontop(it, first);
-	it->fl.parent_rel = pr;
+	ex.set_parent_rel(it, pr);
 #ifdef DEBUG
 	std::cerr << "after " << Ex(it) << std::endl;
 	std::cerr << "top node " << it.node << std::endl;

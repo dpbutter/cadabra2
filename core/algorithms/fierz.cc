@@ -220,14 +220,14 @@ Algorithm::result_t fierz::apply(iterator& it)
 			Ex newdum=ic.get_dummy(indprop, &ind_free, &ind_dummy, &ind_added);
 			iterator loc1=cpyterm.append_child(locgam1, newdum.begin());
 			ind_added.insert(IndexClassifier::index_map_t::value_type(newdum, loc1));
-			loc1->fl.parent_rel=str_node::p_super;
+			cpyterm.set_parent_rel(loc1, str_node::p_super);
 			// Add the indices in opposite order in the second gamma matrix
 			//			std::cerr << "inserting " << newdum << " at " << Ex(locgam2) << std::endl;
 			iterator loc2=cpyterm.prepend_child(locgam2, newdum.begin());
 			if(indprop->position_type==Indices::free)
-				loc1->fl.parent_rel=str_node::p_super;
+				cpyterm.set_parent_rel(loc1, str_node::p_super);
 			else
-				loc2->fl.parent_rel=str_node::p_sub;
+				cpyterm.set_parent_rel(loc2, str_node::p_sub);
 			}
 
 		//		std::cerr << cpyterm << std::endl;

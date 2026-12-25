@@ -50,10 +50,10 @@ substitute::substitute(const Kernel& k, Ex& tr, Ex& args_, bool partial)
 			++rhs;
 
 			if(*lhs->name=="") { // replacing a sub or superscript
-				lhs=tr.flatten_and_erase(lhs);
+				lhs=args.flatten_and_erase(lhs);
 				}
 			if(*rhs->name=="") { // replacing with a sub or superscript
-				rhs=tr.flatten_and_erase(rhs);
+				rhs=args.flatten_and_erase(rhs);
 				}
 
 			try {
@@ -264,10 +264,12 @@ Algorithm::result_t substitute::apply(iterator& st)
 				DEBUGLN( std::cerr << "stripped replacing " << it
 							<< " with " << (*loc).second.begin() << " * " << *it->multiplier << std::endl; );
 				str_node node=matched.node();
-				it->name=node.name;
 				// See the comment below about multipliers.
 				multiply(it->multiplier, *node.multiplier);
-				it->fl=node.fl;
+				repl.modify(it, [&](str_node& n) {
+					n.name=node.name;
+					n.fl=node.fl;
+					});
 				}
 			else {
 				// Consider "A? -> 3 A?". If "A?" matches "2 C", then the replacement
@@ -279,10 +281,10 @@ Algorithm::result_t substitute::apply(iterator& st)
 							<< " with " << (*loc).second.begin() << " * " << mt << std::endl; );
 				// it=tr.replace_index(it, (*loc).second.begin()); //, true);
 				Ex subtree = matched.subtree();
-				it=tr.replace_index(it, subtree.begin()); //, true);
+				it=repl.replace_index(it, subtree.begin()); //, true);
 				multiply(it->multiplier, mt);
 				}
-			it->fl.bracket=remember_br;
+			repl.set_bracket(it, remember_br);
 			if(rhs_contains_dummies[use_rule])
 				ind_forced.emplace(it, it);
 			++it;
@@ -291,13 +293,15 @@ Algorithm::result_t substitute::apply(iterator& st)
 		else if(comparator.object_matched_to(it->name, object)) { // object wildcards
 			//std::cerr << "srule : " << Ex(it) << std::endl;
 			multiplier_t tmpmult=*it->multiplier; // remember target multiplier
-			iterator tmp= tr.insert_subtree(it, object);
+			iterator tmp= repl.insert_subtree(it, object);
 
 			DEBUGLN( std::cerr << "subtree replaced: " << repl << std::endl; );
 			
-			tmp->fl.bracket=it->fl.bracket;
-			tmp->fl.parent_rel=it->fl.parent_rel; // ok?
-			it=tr.erase(it);
+			repl.modify(tmp, [&](str_node& n) {
+				n.fl.bracket=it->fl.bracket;
+				n.fl.parent_rel=it->fl.parent_rel;
+				});
+			it=repl.erase(it);
 			multiply(tmp->multiplier, tmpmult);
 			
 			DEBUGLN( std::cerr << "subtree replaced 2: " << repl << std::endl; );
@@ -341,7 +345,7 @@ Algorithm::result_t substitute::apply(iterator& st)
 			added_dummies.emplace(relabel, (*indit).second);
 			do {
 				// std::cerr << "replace index " << *(indit->second->name) << " with " << *(relabel.begin()->name) << std::endl;
-				tr.replace_index(indit->second,relabel.begin(), true);
+				repl.replace_index(indit->second,relabel.begin(), true);
 				++indit;
 				//				txtout << *(indit->first.begin()->name) << " vs " << *(the_key.begin()->name) << std::endl;
 				}
@@ -362,7 +366,7 @@ Algorithm::result_t substitute::apply(iterator& st)
 	// Stage 2: Now we can insert the right-hand side of the rule into
 	// the original tree.
 
-	repl.begin()->fl.bracket=st->fl.bracket;
+	repl.set_bracket(repl.begin(), st->fl.bracket);
 	bool rename_replacement_dummies_called=false;
 
 	// Now we do the actual replacement, putting the "repl" in the tree.
@@ -419,7 +423,7 @@ Algorithm::result_t substitute::apply(iterator& st)
 		
 		auto keep_parent_rel=st->fl.parent_rel;
 		st=tr.move_ontop(st, repl.begin()); // no need to keep the original repl tree
-		st->fl.parent_rel=keep_parent_rel;
+		tr.set_parent_rel(st, keep_parent_rel);
 		}
 
 	if(ind_dummy.size()>0 && !rename_replacement_dummies_called)

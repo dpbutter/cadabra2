@@ -114,7 +114,7 @@ Algorithm::result_t young_project::apply(iterator& it)
 			index_iterator dst_fd=index_iterator::begin(kernel.properties, repfac.begin());
 			src_fd+=sym[i][j];        // take the index at location sym[i][j]
 			dst_fd+=sym.original[j];  // and store it in location sym.original[j]
-			tr.replace_index(dst_fd, src_fd);
+			repfac.replace_index(dst_fd, src_fd);
 			}
 		// Remove traces of antisymmetric objects. This can really
 		// only be done here, since combinatorics.hh does not know
@@ -144,7 +144,7 @@ Algorithm::result_t young_project::apply(iterator& it)
 			multiply(repfac.begin()->multiplier, sym.signature(i));
 			multiply(repfac.begin()->multiplier, tab.projector_normalisation());
 			iterator repfactop=repfac.begin();
-			prod_unwrap_single_term(repfactop);
+			ExManip(kernel, repfac).prod_unwrap_single_term(repfactop);
 			rep.append_child(rep.begin(), repfac.begin());
 			}
 

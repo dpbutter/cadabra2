@@ -310,7 +310,7 @@ void ExNode::set_name(std::string nm)
 	{
 	if(!ex->is_valid(it))
 		throw ConsistencyException("Cannot set the value of an iterator before the first 'next'.");
-	it->name = name_set.insert(nm).first;
+	ex->set_name(it, nm);
 	}
 
 cadabra::Ex ExNode::get_ex() const
@@ -329,7 +329,7 @@ void ExNode::set_parent_rel(str_node::parent_rel_t pr)
 	{
 	if(!ex->is_valid(it))
 		throw ConsistencyException("Cannot set the value of an iterator before the first 'next'.");
-	it->fl.parent_rel=pr;
+	ex->set_parent_rel(it, pr);
 	}
 
 

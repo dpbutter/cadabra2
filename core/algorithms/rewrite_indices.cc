@@ -150,13 +150,15 @@ Algorithm::result_t rewrite_indices::apply(iterator& it)
 				if(origtype->set_name == itype1->set_name && newtype->set_name == itype2->set_name) {
 					if( itype1->position_type==Indices::free || dit->second->fl.parent_rel == pr1 ) {
 						if( itype2->position_type==Indices::free || walk->fl.parent_rel != pr2 ) {
-							tr.replace_index(vbi1, dit->second);
+							repvb.replace_index(vbi1, dit->second);
 							Ex nd=ic.get_dummy(itype2, par);
 							auto nl = tr.replace_index(dit->second, nd.begin(), true);
-							auto vielbein_index = tr.replace_index(vbi2, nd.begin());
-							nl->fl.parent_rel=walk->fl.parent_rel;
-							vielbein_index->fl.parent_rel=walk->fl.parent_rel;
-							vielbein_index->flip_parent_rel();
+							auto vielbein_index = repvb.replace_index(vbi2, nd.begin());
+							tr.set_parent_rel(nl, walk->fl.parent_rel);
+							repvb.modify(vielbein_index, [&](str_node& n) {
+								n.fl.parent_rel=walk->fl.parent_rel;
+								n.flip_parent_rel();
+								});
 							}
 						else continue;
 						}
@@ -165,13 +167,15 @@ Algorithm::result_t rewrite_indices::apply(iterator& it)
 				else if(origtype->set_name == itype2->set_name && newtype->set_name == itype1->set_name) {
 					if( itype2->position_type==Indices::free || dit->second->fl.parent_rel == pr2 ) {
 						if( itype1->position_type==Indices::free || walk->fl.parent_rel != pr1 ) {
-							tr.replace_index(vbi2, dit->second);
+							repvb.replace_index(vbi2, dit->second);
 							Ex nd=ic.get_dummy(itype1, par);
 							auto nl=tr.replace_index(dit->second,nd.begin());
-							auto vielbein_index = tr.replace_index(vbi1,nd.begin());
-							nl->fl.parent_rel=walk->fl.parent_rel;
-							vielbein_index->fl.parent_rel=walk->fl.parent_rel;
-							vielbein_index->flip_parent_rel();
+							auto vielbein_index = repvb.replace_index(vbi1,nd.begin());
+							tr.set_parent_rel(nl, walk->fl.parent_rel);
+							repvb.modify(vielbein_index, [&](str_node& n) {
+								n.fl.parent_rel=walk->fl.parent_rel;
+								n.flip_parent_rel();
+								});
 							}
 						else continue;
 						}
@@ -186,15 +190,15 @@ Algorithm::result_t rewrite_indices::apply(iterator& it)
 				iterator vbit;
 				if(*tr.parent(par)->name=="\\sum") { // need to wrap inside a product
 					iterator prod=tr.wrap(par, str_node("\\prod"));
-					prod->fl.bracket=par->fl.bracket;
-					par->fl.bracket=str_node::b_none;
+					tr.set_bracket(prod, par->fl.bracket);
+					tr.set_bracket(par, str_node::b_none);
 					vbit=tr.append_child(prod, repvb.begin());
 					res=result_t::l_applied;
 					}
 				else {
 					assert(*tr.parent(par)->name=="\\prod");
 					vbit=tr.append_child((iterator)tr.parent(par), repvb.begin());
-					vbit->fl.bracket=par->fl.bracket;
+					tr.set_bracket(vbit, par->fl.bracket);
 					res=result_t::l_applied;
 					}
 				}

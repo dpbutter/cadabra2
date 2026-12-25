@@ -35,8 +35,8 @@ void ExManip::force_node_wrap(iterator& it, std::string nm)
 	sibling_iterator fr=it, to=it;
 	++to;
 	tr.reparent(prodnode, fr, to);
-	prodnode->fl.bracket=it->fl.bracket;
-	it->fl.bracket=str_node::b_none;
+	tr.set_bracket(prodnode, it->fl.bracket);
+	tr.set_bracket(it, str_node::b_none);
 	if(nm!="\\sum") { // multipliers should sit on terms in a sum
 		prodnode->multiplier=it->multiplier;
 		one(it->multiplier);
@@ -49,7 +49,7 @@ bool ExManip::prod_unwrap_single_term(iterator& it)
 	if((*it->name)=="\\prod") {
 		if(tr.number_of_children(it)==1) {
 			multiply(tr.begin(it)->multiplier, *it->multiplier);
-			tr.begin(it)->fl.bracket=it->fl.bracket;
+			tr.set_bracket(tr.begin(it), it->fl.bracket);
 			tr.begin(it)->multiplier=it->multiplier;
 			tr.flatten(it);
 			it=tr.erase(it);
@@ -64,7 +64,7 @@ bool ExManip::sum_unwrap_single_term(iterator& it)
 	if((*it->name)=="\\sum") {
 		if(tr.number_of_children(it)==1) {
 			multiply(tr.begin(it)->multiplier, *it->multiplier);
-			tr.begin(it)->fl.bracket=it->fl.bracket;
+			tr.set_bracket(tr.begin(it), it->fl.bracket);
 			tr.begin(it)->multiplier=it->multiplier;
 			tr.flatten(it);
 			it=tr.erase(it);

@@ -81,7 +81,7 @@ Algorithm::result_t vary::apply(iterator& it)
 					auto toclean = result.append_child(newsum, it);
 					// the varied factor itself cannot get rid of nested
 					// products, that's for us to do at the top level prod.
-					cleanup_dispatch(kernel, tr, toclean);
+					cleanup_dispatch(kernel, result, toclean);
 					// std::cerr << toclean << std::endl;
 					}
 

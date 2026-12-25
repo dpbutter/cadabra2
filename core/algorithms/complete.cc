@@ -30,8 +30,8 @@ Algorithm::result_t complete::apply(iterator& )
 		Ex metric(bg);
 		Ex::iterator ind1=metric.child(metric.begin(), 0);
 		Ex::iterator ind2=metric.child(metric.begin(), 1);
-		ind1->flip_parent_rel();
-		ind2->flip_parent_rel();
+		metric.flip_parent_rel(ind1);
+		metric.flip_parent_rel(ind2);
 
 		sympy::invert_matrix(kernel, metric, tr, Ex(bg));
 		res = result_t::l_applied;

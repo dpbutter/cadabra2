@@ -87,8 +87,8 @@ Algorithm::result_t decompose::apply(iterator& it)
 		sibling_iterator nd=fr;
 		++nd;
 		// basis should be a list; write it as such even if there's only one element.
-		basisit->fl.bracket=str_node::b_none;
-		basisit=tr.wrap(basisit, str_node("\\comma"));
+		basis.set_bracket(basisit, str_node::b_none);
+		basisit=basis.wrap(basisit, str_node("\\comma"));
 		}
 
 	Ex projbasis;
@@ -156,7 +156,7 @@ Algorithm::result_t decompose::apply(iterator& it)
 				ct.apply(projtermit);
 			sibling_iterator sib2=tr.begin(projtermit);
 			while(sib2!=tr.end(projtermit)) {
-				sib2->fl.bracket=str_node::b_none;
+				projterm.set_bracket(sib2, str_node::b_none);
 				++sib2;
 				}
 #endif
@@ -179,7 +179,7 @@ Algorithm::result_t decompose::apply(iterator& it)
 			iterator projtermit=projterm.begin();
 			sibling_iterator sib2=tr.begin(projtermit);
 			while(sib2!=tr.end(projtermit)) {
-				sib2->fl.bracket=str_node::b_none;
+				projterm.set_bracket(sib2, str_node::b_none);
 				++sib2;
 				}
 			add_element_to_basis(projterm, projtermit);
@@ -231,7 +231,7 @@ Algorithm::result_t decompose::apply(iterator& it)
 
 		sibling_iterator sib2=rhstree.begin(rhsit);
 		while(sib2!=rhstree.end(rhsit)) {
-			sib2->fl.bracket=str_node::b_none;
+			rhstree.set_bracket(sib2, str_node::b_none);
 			++sib2;
 			}
 #endif

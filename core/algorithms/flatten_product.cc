@@ -38,7 +38,7 @@ Algorithm::result_t flatten_product::apply(iterator& it)
 	{
 	//	debugout << "acting with flatten_product at " << *it->name << std::endl;
 	if(!is_diff && tr.number_of_children(it)==1) {
-		tr.begin(it)->fl.bracket = it->fl.bracket;
+		tr.set_bracket(tr.begin(it), it->fl.bracket);
 		multiply(tr.begin(it)->multiplier, *it->multiplier);
 		tr.flatten(it);
 		it=tr.erase(it);
@@ -56,7 +56,7 @@ Algorithm::result_t flatten_product::apply(iterator& it)
 			if(!make_consistent_only || cbtype==str_node::b_none || cbtype==str_node::b_no) {
 				sibling_iterator prodch=tr.begin(facs);
 				while(prodch!=tr.end(facs)) {
-					prodch->fl.bracket=btype;
+					tr.set_bracket(prodch, btype);
 					++prodch;
 					}
 				sibling_iterator tmp=facs;

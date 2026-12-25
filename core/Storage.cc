@@ -696,9 +696,11 @@ namespace cadabra {
 		str_node::bracket_t    bt=pos->fl.bracket;
 		str_node::parent_rel_t pr=pos->fl.parent_rel;
 		iterator ret=replace(pos, from);
-		ret->fl.bracket=bt;
-		if(keep_parent_rel)
-			ret->fl.parent_rel=pr;
+		modify(ret, [&](str_node& n) {
+			n.fl.bracket=bt;
+			if(keep_parent_rel)
+				n.fl.parent_rel=pr;
+			});
 		return ret;
 		}
 
@@ -708,9 +710,43 @@ namespace cadabra {
 		str_node::bracket_t    bt=pos->fl.bracket;
 		str_node::parent_rel_t pr=pos->fl.parent_rel;
 		move_ontop(pos, from);
-		from->fl.bracket=bt;
-		from->fl.parent_rel=pr;
+		modify(from, [&](str_node& n) {
+			n.fl.bracket=bt;
+			n.fl.parent_rel=pr;
+			});
 		return from;
+		}
+
+	void Ex::set_name(const iterator_base& it, nset_t::iterator name)
+		{
+		modify(it, [&](str_node& n) {
+			n.name=name;
+			});
+		}
+
+	void Ex::set_name(const iterator_base& it, const std::string& name)
+		{
+		set_name(it, name_set.insert(name).first);
+		}
+
+	void Ex::set_parent_rel(const iterator_base& it, str_node::parent_rel_t parent_rel)
+		{
+		modify(it, [&](str_node& n) {
+			n.fl.parent_rel=parent_rel;
+			});
+		}
+
+	void Ex::set_bracket(const iterator_base& it, str_node::bracket_t bracket)
+		{
+		// This does not influence labels.
+		it.node->data.fl.bracket=bracket;
+		}
+
+	void Ex::flip_parent_rel(const iterator_base& it)
+		{
+		modify(it, [](str_node& n) {
+			n.flip_parent_rel();
+			});
 		}
 
 	void Ex::list_wrap_single_element(iterator& it)
@@ -1112,7 +1148,7 @@ namespace cadabra {
 		return false;
 		}
 
-	nset_t::iterator str_node::name_only()
+	nset_t::iterator str_node::name_only() const
 		{
 		if(is_name_wildcard()) {
 			std::string tmp=(*name).substr(0, name->size()-1);

@@ -2,6 +2,7 @@
 #pragma once
 
 #include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 /// \ingroup core
@@ -29,8 +30,8 @@ class Perm {
 		void find(iterator start1, iterator end1, iterator start2, iterator end2);
 
 		/// Apply the permutation 'perm' on the given range.
-		template<class iterator>
-		void apply(iterator start1, iterator end1);
+		template<class tree_type, class iterator>
+		void apply(tree_type& tr, iterator start1, iterator end1);
 
 	};
 
@@ -69,10 +70,10 @@ void Perm::find(iterator start1, iterator end1, iterator start2, iterator end2)
 		}
 	}
 
-template<class iterator>
-void Perm::apply(iterator start, iterator end)
+template<class tree_type, class iterator>
+void Perm::apply(tree_type& tr, iterator start, iterator end)
 	{
-	typedef typename std::remove_reference<decltype(*start)>::type value_type;
+	typedef std::decay_t<decltype(*start)> value_type;
 
 	std::vector<value_type> orig;
 	auto it=start;
@@ -89,7 +90,7 @@ void Perm::apply(iterator start, iterator end)
 		}
 
 	for(unsigned int i=0; i<orig.size(); ++i) {
-		*start=orig[perm[i]];
+		tr.replace(start, orig[perm[i]]);
 		++start;
 		}
 	}

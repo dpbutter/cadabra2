@@ -32,7 +32,7 @@ void expand_dummies::enumerate_patterns()
 			while (beg != end) {
 				auto pr = beg->fl.parent_rel;
 				auto repl = pattern.replace(beg, str_node(std::string(1, idx_placeholder++) + "?"));
-				repl->fl.parent_rel = pr;
+				pattern.set_parent_rel(repl, pr);
 				beg.walk = repl;
 				beg.node = repl.node;
 				++beg;
@@ -129,7 +129,7 @@ Algorithm::result_t expand_dummies::apply(iterator& it)
 		}
 
 		auto term = sum.append_child(sum.begin(), pat.begin());
-		fill_components(term);
+		fill_components(sum, term);
 
 		// Increment the positions vector
 		for (size_t i = 0; i < positions.size(); ++i) {
@@ -147,7 +147,7 @@ Algorithm::result_t expand_dummies::apply(iterator& it)
 	return result_t::l_applied;
 	}
 
-void expand_dummies::fill_components(Ex::iterator it)
+void expand_dummies::fill_components(Ex& ex, Ex::iterator it)
 	{
 	if (components == nullptr)
 		return;
@@ -190,9 +190,9 @@ void expand_dummies::fill_components(Ex::iterator it)
 					if (comp.equal_subtree(term, walk) == Ex_comparator::match_t::subtree_match) {
 						++term;
 						if (walk == it)
-							it = tr.replace(walk, term);
+							it = ex.replace(walk, term);
 						else
-							tr.replace(walk, term);
+							ex.replace(walk, term);
 						replaced = true;
 						break;
 						}
@@ -204,15 +204,15 @@ void expand_dummies::fill_components(Ex::iterator it)
 				if (comp.equal_subtree(walk, term) == Ex_comparator::match_t::subtree_match) {
 					++term;
 					if (walk == it)
-						it = tr.replace(walk, term);
+						it = ex.replace(walk, term);
 					else
-						tr.replace(walk, term);
+						ex.replace(walk, term);
 					replaced = true;
 					}
 				}
 			if (!replaced && zero_missing_components) {
 				// No rule found, term is 0
-				tr.erase(it);
+				ex.erase(it);
 				return;
 				}
 			break;
@@ -220,5 +220,5 @@ void expand_dummies::fill_components(Ex::iterator it)
 		walk = next;
 		} while (walk != last);
 
-		cleanup_dispatch(kernel, tr, it);
+		cleanup_dispatch(kernel, ex, it);
 	}

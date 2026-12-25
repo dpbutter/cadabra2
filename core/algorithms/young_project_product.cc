@@ -46,7 +46,7 @@ Algorithm::result_t young_project_product::apply(iterator& it)
 				sibling_iterator trm=tr.begin(ii);
 				while(trm!=tr.end(ii)) {
 					iterator prod=rep.append_child(topsum, str_node("\\prod"));
-					prod->fl.bracket=str_node::b_round;
+					rep.set_bracket(prod, str_node::b_round);
 					prod->multiplier=it->multiplier;
 					rep.append_child(prod, iterator(trm));
 					++trm;
@@ -63,11 +63,11 @@ Algorithm::result_t young_project_product::apply(iterator& it)
 					// Copy this term out of the sum and append projected factor.
 					Ex work(trm);
 					iterator workit=work.begin();
-					iterator put=rep.append_child(work.begin(), str_node());
+					iterator put=work.append_child(work.begin(), str_node());
 					if(tr.number_of_children(ii)==1)
-						rep.replace(put, tr.begin(ii));
+						work.replace(put, tr.begin(ii));
 					else {
-						rep.replace(put, ii);
+						work.replace(put, ii);
 
 						// Distribute the product.
 						distribute   dis(kernel, work);
@@ -106,14 +106,14 @@ Algorithm::result_t young_project_product::apply(iterator& it)
 				// If collect terms removed the sum because there was only
 				// one term (or zero) left, put it back in.
 				if(*topsum->name!="\\sum")
-					topsum=tr.wrap(topsum, str_node("\\sum"));
+					topsum=rep.wrap(topsum, str_node("\\sum"));
 				}
 			}
 		else {
 			if(first) {
 				first=false;
 				iterator prod=rep.append_child(topsum, str_node("\\prod"));
-				prod->fl.bracket=str_node::b_round;
+				rep.set_bracket(prod, str_node::b_round);
 				prod->multiplier=it->multiplier;
 				rep.append_child(prod, iterator(sib));
 				}
@@ -122,7 +122,7 @@ Algorithm::result_t young_project_product::apply(iterator& it)
 				sibling_iterator trm=rep.begin(topsum);
 				while(trm!=rep.end(topsum)) {
 					iterator put=rep.append_child(trm,str_node());
-					tr.replace(put, iterator(sib));
+					rep.replace(put, iterator(sib));
 					++trm;
 					}
 				}

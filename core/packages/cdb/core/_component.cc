@@ -33,7 +33,7 @@ std::vector<Ex> get_free_indices(const Kernel& kernel, Ex::iterator it)
 			auto coord = kernel.properties.get<Coordinate>(beg, true);
 			if (!(symbol || coord || beg->is_integer())) {
 				Ex idx(beg);
-				idx.begin()->fl.parent_rel = str_node::parent_rel_t::p_sub;
+				idx.set_parent_rel(idx.begin(), str_node::parent_rel_t::p_sub);
 				auto pos = std::find(indices.begin(), indices.end(), idx);
 				if (pos == indices.end())
 					indices.push_back(idx);

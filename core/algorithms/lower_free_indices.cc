@@ -22,7 +22,7 @@ Algorithm::result_t lower_free_indices::apply(iterator& it)
 		if(sib->fl.parent_rel==(lower?str_node::p_super:str_node::p_sub)) {
 			auto indices = kernel.properties.get<Indices>(sib, true);
 			if(indices && indices->position_type==Indices::position_t::free) {
-				sib->fl.parent_rel=(lower?str_node::p_sub:str_node::p_super);
+				tr.set_parent_rel(sib, (lower?str_node::p_sub:str_node::p_super));
 				res=result_t::l_applied;
 				}
 			}

@@ -499,11 +499,13 @@ be dereferenced:
 		}
 \end{lstcpp}
 The last bit of code we need to write in this file is the implementation of \verb|apply|. Again, as the strings are interned
-instead of assigning a string we must query the global \verb|name_set| for an iterator and store the value this returns to us:
+instead of assigning a string we must query the global \verb|name_set| for an iterator and store the value this returns to us.
+Node data is read-only through iterators; all writes go through the \verb|Ex| setters (\verb|set_name|, \verb|set_parent_rel|,
+\verb|set_bracket|, \verb|flip_parent_rel|) or \verb|tr.modify|, where \verb|tr| is the \verb|Ex| which contains the node:
 \begin{lstcpp}
 	Algorithm::result_t x_to_y::apply(Ex::iterator& it)
 		{
-		it->name = name_set.insert("y").first;
+		tr.set_name(it, name_set.insert("y").first);
 		return result_t::l_applied;
 		}
 \end{lstcpp}
@@ -590,7 +592,7 @@ values of \verb|x| and \verb|y|:
 	
 	Algorithm::result_t x_to_y::apply(Ex::iterator& it)
 	{
-		it->name = y;
+		tr.set_name(it, y);
 		return result_t::l_applied;
 	}
 \end{lstcpp}
@@ -665,7 +667,7 @@ We can then implement the \verb|x_to_y| class as before, here we use inline func
 	
 			result_t apply(Ex::iterator& it) override
 				{
-				it->name = name_set.insert("y").first;
+				tr.set_name(it, name_set.insert("y").first);
 				}
 		};
 \end{lstcpp}
@@ -697,7 +699,7 @@ by accepting and returning a \verb|Ex_ptr| (a convenience typedef for the \verb|
 		{
 		for (Ex::iterator beg = ex->begin(), end = ex->end(); beg != end; ++beg) {
 			if (*beg->name == "x")
-				beg->name = name_set.insert("y").first;
+				ex->set_name(beg, name_set.insert("y").first);
 			}
 		return ex;
 		}

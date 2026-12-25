@@ -17,8 +17,9 @@ namespace cadabra {
 			unsigned int find_obj(const Ex& other);
 
 			/// The inverse, converting tableaux to Ex objects attached as children of the iterator.
-			void tabs_to_tree(uinttabs_t&, iterator, iterator, bool even_only);
-			void tabs_to_singlet_rules(uinttabs_t&, iterator);
+			/// Append the tableaux as children of 'top', which lives in the given Ex.
+			void tabs_to_tree(Ex&, uinttabs_t&, iterator, iterator, bool even_only);
+			void tabs_to_singlet_rules(Ex&, uinttabs_t&, iterator);
 
 			std::vector<Ex::iterator> num_to_it;
 		};

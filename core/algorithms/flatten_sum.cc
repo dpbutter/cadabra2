@@ -57,7 +57,7 @@ Algorithm::result_t flatten_sum::apply(iterator &it)
 					++tmp;
 					while(terms!=tr.end(facs)) {
 						multiply(terms->multiplier,*facs->multiplier);
-						terms->fl.bracket=btype_par;
+						tr.set_bracket(terms, btype_par);
 						//						if(terms->fl.bracket==str_node::b_none)
 						//							terms->fl.bracket=facs->fl.bracket;
 						++terms;

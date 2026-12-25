@@ -15,7 +15,8 @@ namespace cadabra {
 
 		private:
 			void enumerate_patterns();
-			void fill_components(Ex::iterator it);
+			/// Replace components in the subtree at 'it', which lives in 'ex'.
+			void fill_components(Ex& ex, Ex::iterator it);
 
 			Ex_comparator comp;
 			const Ex* components;

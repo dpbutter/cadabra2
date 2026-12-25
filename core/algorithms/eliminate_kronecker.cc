@@ -84,7 +84,7 @@ Algorithm::result_t eliminate_kronecker::apply(iterator& st)
 								if(! (replaced && doing2) ) {
 									multiplier_t mt=(*ind->multiplier) / (*ii1->multiplier);
 									iterator rep=tr.replace_index(ind, ii2);
-									rep->fl.parent_rel=ii2->fl.parent_rel;
+									tr.set_parent_rel(rep, ii2->fl.parent_rel);
 									multiply(rep->multiplier, mt);
 									replaced=true;
 									doing1=true;
@@ -96,7 +96,7 @@ Algorithm::result_t eliminate_kronecker::apply(iterator& st)
 								if(! (replaced && doing1) ) {
 									multiplier_t mt=(*ind->multiplier) / (*ii2->multiplier);
 									iterator rep=tr.replace_index(ind, ii1);
-									rep->fl.parent_rel=ii1->fl.parent_rel;
+									tr.set_parent_rel(rep, ii1->fl.parent_rel);
 									multiply(rep->multiplier, mt);
 									replaced=true;
 									doing2=true;
@@ -128,13 +128,15 @@ Algorithm::result_t eliminate_kronecker::apply(iterator& st)
 	//	txtout << *st->name << " " << *(tr.parent(st)->name) << std::endl;
 	sibling_iterator ff=tr.begin(st);
 	if(ff==tr.end(st)) {
-		st->name=onept;
+		tr.set_name(st, onept);
 		}
 	else {
 		++ff;
 		if(ff==tr.end(st)) {
-			tr.begin(st)->fl.bracket=st->fl.bracket;
-			tr.begin(st)->fl.parent_rel=st->fl.parent_rel;
+			tr.modify(tr.begin(st), [&](str_node& n) {
+				n.fl.bracket=st->fl.bracket;
+				n.fl.parent_rel=st->fl.parent_rel;
+				});
 			multiply( tr.begin(st)->multiplier, *st->multiplier );
 			tr.flatten(st);
 			st=tr.erase(st);

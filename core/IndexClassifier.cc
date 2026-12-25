@@ -124,9 +124,12 @@ IndexClassifier::index_map_t::iterator IndexClassifier::find_modulo_parent_rel(E
 	{
 	auto fnd=imap.find(it);
 	if(fnd==imap.end()) {
-		it->flip_parent_rel();
+		// Flip the node itself for a moment, to avoid a copy. No need to clear labels,
+		// as it is back to what it was before anything can look at them.
+		str_node& node=const_cast<str_node&>(*it);
+		node.flip_parent_rel();
 		fnd=imap.find(it);
-		it->flip_parent_rel();
+		node.flip_parent_rel();
 		return fnd;
 		}
 	return fnd;
@@ -315,7 +318,7 @@ void IndexClassifier::classify_indices(Ex::iterator it, index_map_t& ind_free, i
 						// 	std::cerr << "Have indices " << idc->position_type << std::endl;
 						if(idc && idc->position_type==Indices::position_t::free) {
 							Ex cpy((*i1).first);
-							cpy.begin()->flip_parent_rel();
+							cpy.flip_parent_rel(cpy.begin());
 							if(two.count(cpy)!=0) {
 								trouble=false;
 								// std::cerr << "Narrow escape" << std::endl;
@@ -807,6 +810,6 @@ bool IndexClassifier::index_in_set(const Ex& ex, const index_map_t *im) const
 
 	if(!ex.begin()->is_index()) return false;
 	Ex flipped(ex);
-	flipped.begin()->flip_parent_rel();
+	flipped.flip_parent_rel(flipped.begin());
 	return im->count(flipped)>0;
 	}

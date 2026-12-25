@@ -680,7 +680,7 @@ void DisplayTeX::print_productlike(std::ostream& str, Ex::iterator it, const std
 			
 			str << "\\frac{";
 			if (pos.begin().begin() == pos.begin().end()) {
-				pos.begin()->name = name_set.insert("1").first;
+				pos.set_name(pos.begin(), "1");
 				print_other(str, pos.begin());
 			}
 			else {

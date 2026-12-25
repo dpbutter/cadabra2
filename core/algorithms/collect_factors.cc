@@ -81,7 +81,7 @@ Algorithm::result_t collect_factors::apply(iterator& st)
 				sibling_iterator powch=tr.parent((*thisbin1).second).begin();
 				++powch;
 				iterator newch= expsum.append_child(expsumit, iterator(powch));
-				newch->fl.bracket=str_node::b_round;
+				expsum.set_bracket(newch, str_node::b_round);
 				}
 			else {
 				expsum.append_child(expsumit, str_node("1", str_node::b_round));
@@ -109,7 +109,7 @@ Algorithm::result_t collect_factors::apply(iterator& st)
 							sibling_iterator powch=tr.parent((*thisbin2).second).begin();
 							++powch;
 							iterator newch=expsum.append_child(expsumit, iterator(powch));
-							newch->fl.bracket=str_node::b_round;
+							expsum.set_bracket(newch, str_node::b_round);
 							}
 						else {
 							expsum.append_child(expsumit, str_node("1", str_node::b_round));

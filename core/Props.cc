@@ -668,12 +668,12 @@ std::string Properties::master_insert(Ex proptree, const property *thepropbase)
 			std::vector<Ex> objs2;
 			for(auto& obj: objs) {
 				Ex obj2(obj);
-				obj2.begin()->fl.parent_rel=str_node::p_super;
+				obj2.set_parent_rel(obj2.begin(), str_node::p_super);
 				objs2.push_back(obj2);
 				}
 			for(auto& obj: objs) {
 				Ex obj2(obj);
-				obj2.begin()->fl.parent_rel=str_node::p_sub;
+				obj2.set_parent_rel(obj2.begin(), str_node::p_sub);
 				objs2.push_back(obj2);
 				}
 			insert_list_prop(objs2, thelistprop);

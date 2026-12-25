@@ -812,7 +812,7 @@ Algorithm::result_t canonicalise::apply(iterator& it)
 
 					iterator ri = tr.replace_index(num_to_it_map[cperm[i]-1], num_to_tree_map[i].begin());
 					//					assert(ri->fl.parent_rel==num_to_tree_map[i].begin()->fl.parent_rel);
-					ri->fl.parent_rel=num_to_tree_map[i].begin()->fl.parent_rel;
+					tr.set_parent_rel(ri, num_to_tree_map[i].begin()->fl.parent_rel);
 					}
 				}
 			}

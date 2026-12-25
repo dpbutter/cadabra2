@@ -35,10 +35,13 @@ bool TableauSymmetry::parse(Kernel&, keyval_t& keyvals)
 			}
 
 		if(gotshape && gotindices) {
-			Ex help;
-			// Make sure the shape and indices lists have a \comma node.
-			help.list_wrap_single_element(shape);
-			help.list_wrap_single_element(indices);
+			// Make sure the shape and indices lists have a \comma node. Work
+			// on copies, so that the property arguments themselves stay unchanged.
+			Ex shape_ex(shape), indices_ex(indices);
+			shape=shape_ex.begin();
+			indices=indices_ex.begin();
+			shape_ex.list_wrap_single_element(shape);
+			indices_ex.list_wrap_single_element(indices);
 
 			Ex::sibling_iterator si=shape.begin();
 			Ex::sibling_iterator ii=indices.begin();
@@ -77,9 +80,6 @@ bool TableauSymmetry::parse(Kernel&, keyval_t& keyvals)
 					}
 				}
 			tabs.push_back(tab);
-
-			help.list_unwrap_single_element(shape);
-			help.list_unwrap_single_element(indices);
 
 			gotshape=false;
 			gotindices=false;

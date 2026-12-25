@@ -61,7 +61,7 @@ void tab_basics::tree_to_numerical_tab(iterator tab1, uinttab_t& one)
 		}
 	}
 
-void tab_basics::tabs_to_singlet_rules(uinttabs_t& tabs, iterator top)
+void tab_basics::tabs_to_singlet_rules(Ex& rep, uinttabs_t& tabs, iterator top)
 	{
 	uinttabs_t::tableau_container_t::iterator tabit=tabs.storage.begin();
 
@@ -72,12 +72,12 @@ void tab_basics::tabs_to_singlet_rules(uinttabs_t& tabs, iterator top)
 			if((*tabit).row_size(r)%2!=0)
 				goto next_tab;
 
-		tprod=tr.append_child(top, str_node("\\prod"));
+		tprod=rep.append_child(top, str_node("\\prod"));
 		for(unsigned int r=0; r<(*tabit).number_of_rows(); ++r) {
 			for(unsigned int c=0; c<(*tabit).row_size(r); ++c) {
-				iterator tt=tr.append_child(tprod, str_node("\\delta"));
-				tr.append_child(tt, num_to_it[(*tabit)(r,c++)]);
-				tr.append_child(tt, num_to_it[(*tabit)(r,c)]);
+				iterator tt=rep.append_child(tprod, str_node("\\delta"));
+				rep.append_child(tt, num_to_it[(*tabit)(r,c++)]);
+				rep.append_child(tt, num_to_it[(*tabit)(r,c)]);
 				}
 			}
 
@@ -87,7 +87,7 @@ next_tab:
 	}
 
 
-void tab_basics::tabs_to_tree(uinttabs_t& tabs, iterator top, iterator tabpat, bool even_only)
+void tab_basics::tabs_to_tree(Ex& rep, uinttabs_t& tabs, iterator top, iterator tabpat, bool even_only)
 	{
 	uinttabs_t::tableau_container_t::iterator tabit=tabs.storage.begin();
 
@@ -99,16 +99,16 @@ void tab_basics::tabs_to_tree(uinttabs_t& tabs, iterator top, iterator tabpat, b
 				if((*tabit).row_size(r)%2!=0)
 					goto next_tab;
 
-		tt=tr.append_child(top, str_node(tabpat->name));
+		tt=rep.append_child(top, str_node(tabpat->name));
 		multiply(tt->multiplier, tabit->multiplicity);
 		for(unsigned int r=0; r<(*tabit).number_of_rows(); ++r) {
 			unsigned int rs=(*tabit).row_size(r);
 			if(rs==1)
-				tr.append_child(tt, num_to_it[(*tabit)(r,0)]);
+				rep.append_child(tt, num_to_it[(*tabit)(r,0)]);
 			else {
-				iterator tmp=tr.append_child(tt, str_node("\\comma"));
+				iterator tmp=rep.append_child(tt, str_node("\\comma"));
 				for(unsigned int c=0; c<rs; ++c)
-					tr.append_child(tmp, num_to_it[(*tabit)(r,c)]);
+					rep.append_child(tmp, num_to_it[(*tabit)(r,c)]);
 				}
 			}
 

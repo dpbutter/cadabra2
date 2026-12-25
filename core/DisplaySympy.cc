@@ -649,7 +649,7 @@ void DisplaySympy::import(Ex& ex)
 			{
 			// If we have converted the name of this symbol, convert back.
 			if(m.second==*it->name) {
-				it->name=name_set.insert(m.first).first;
+				ex.set_name(it, m.first);
 				break;
 				}
 			}
@@ -692,7 +692,7 @@ void DisplaySympy::import(Ex& ex)
 				auto nxt=args;
 				++nxt;
 				auto loc = ex.move_before(ex.begin(it), args);
-				loc->fl.parent_rel=str_node::p_sub;
+				ex.set_parent_rel(loc, str_node::p_sub);
 
 				// If the argument is \comma{x}{n} expand this to 'n' arguments 'x'.
 				// This is to handle Sympy returning 'Derivative(f(x), (x,2))' for the
@@ -709,7 +709,7 @@ void DisplaySympy::import(Ex& ex)
 						throw RuntimeException("DisplaySympy::import received un-parseable Derivative expression.");
 					int nn=to_long(*n->multiplier);
 					for(int k=0; k<nn; ++k)
-						ex.insert_subtree(loc, x)->fl.parent_rel=str_node::p_sub;
+						ex.set_parent_rel(ex.insert_subtree(loc, x), str_node::p_sub);
 					ex.erase(loc);
 #ifdef DEBUG
 					std::cerr << it << std::endl;

@@ -43,7 +43,7 @@ Algorithm::result_t split_gamma::apply(iterator& it)
 	work.append_child(secondgam, (iterator)(specind));
 	work.erase(specind);
 
-	join_gamma jn(kernel, tr, true, true);
+	join_gamma jn(kernel, work, true, true);
 	const GammaMatrix *gm1=kernel.properties.get<GammaMatrix>(it);
 	jn.gm1=gm1;
 	jn.apply(prodnode);

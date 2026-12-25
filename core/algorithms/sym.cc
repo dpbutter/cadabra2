@@ -182,8 +182,10 @@ Algorithm::result_t sym::doit(iterator& it, bool sign)
 
 	for(unsigned int i=0; i<raw_ints.size(); ++i) {
 		Ex copytree(it);// CORRECT?
-		copytree.begin()->fl.bracket=str_node::b_none;
-		copytree.begin()->fl.parent_rel=str_node::p_none;
+		copytree.modify(copytree.begin(), [&](str_node& n) {
+			n.fl.bracket=str_node::b_none;
+			n.fl.parent_rel=str_node::p_none;
+			});
 
 		std::map<iterator, iterator, Ex::iterator_base_less> replacement_map;
 
@@ -220,7 +222,7 @@ Algorithm::result_t sym::doit(iterator& it, bool sign)
 			// type 'stays', while the parent rel is moved together with the
 			// index. A(x)*Z[y] -> A(y)*Z[x] ,
 			//        A^m_n     -> A_n^m .
-			repl->fl.bracket=cbr;
+			copytree.set_bracket(repl, cbr);
 			++rit;
 			}
 

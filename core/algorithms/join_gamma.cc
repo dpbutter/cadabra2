@@ -79,8 +79,8 @@ void join_gamma::append_prod_(const std::vector<Ex>& r1, const std::vector<Ex>& 
 			throw ConsistencyException("The gamma matrix property does not contain metric information.");
 
 		delt=rep.append_child(loc, gm1->metric.begin());
-		delt->fl.bracket=subsbr;
-		tr.erase_children(delt);
+		rep.set_bracket(delt, subsbr);
+		rep.erase_children(delt);
 		if(!hasgamma)
 			delt->multiplier=rat_set.insert(mult).first;
 		}
@@ -91,8 +91,8 @@ void join_gamma::append_prod_(const std::vector<Ex>& r1, const std::vector<Ex>& 
 				throw ConsistencyException("The gamma matrix property does not contain metric information.");
 
 			delt=rep.append_child(loc, gm1->metric.begin());
-			delt->fl.bracket=subsbr;
-			tr.erase_children(delt);
+			rep.set_bracket(delt, subsbr);
+			rep.erase_children(delt);
 			}
 
 		if(tree_exact_less(&kernel.properties, r1[j+num1-i], r2[j+num2-i]) || use_generalised_delta_) {

@@ -630,14 +630,14 @@ void DisplayMMA::import(Ex& ex)
 	cadabra::do_subtree<Ex>(ex, ex.begin(), [&](Ex::iterator it) -> Ex::iterator {
 		// Mathematica wraps everything in square brackets, set these to
 		// b_none;
-		it->fl.bracket=str_node::b_none;
+		ex.set_bracket(it, str_node::b_none);
 
 		// Convert symbols.
 		for(auto& m: symmap)
 			{
 			// If we have converted the name of this symbol, convert back.
 			if(m.second==*it->name) {
-				it->name=name_set.insert(m.first).first;
+				ex.set_name(it, m.first);
 				break;
 				}
 			}
@@ -675,7 +675,7 @@ void DisplayMMA::import(Ex& ex)
 				auto nxt=args;
 				++nxt;
 				for(int i=0; i<nums[p]; ++i)
-					ex.insert_subtree(ex.begin(it), args)->fl.parent_rel=str_node::p_sub;
+					ex.set_parent_rel(ex.insert_subtree(ex.begin(it), args), str_node::p_sub);
 				args=ex.erase(args);
 				++p;
 				}

@@ -77,9 +77,9 @@ Algorithm::result_t combine::apply(iterator& it)
 				}
 			auto fnd=ind_dummy.find(Ex(last_part));
 			if(fnd==ind_dummy.end()) {
-				last_part->flip_parent_rel();
+				tr.flip_parent_rel(last_part);
 				fnd=ind_dummy.find(Ex(last_part));
-				last_part->flip_parent_rel();
+				tr.flip_parent_rel(last_part);
 				}
 			if(fnd==ind_dummy.end()) {
 				// Contraction ends because we are on a vector

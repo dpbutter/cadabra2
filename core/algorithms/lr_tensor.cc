@@ -89,12 +89,12 @@ void lr_tensor::do_filledtableau(iterator& it, int dimension)
 	Ex rep;
 	iterator top=rep.set_head(str_node("\\sum"));
 
-	if(singlet_rules) tabs_to_singlet_rules(prod, top);
-	else              tabs_to_tree(prod, top, tab1, even_only);
+	if(singlet_rules) tabs_to_singlet_rules(rep, prod, top);
+	else              tabs_to_tree(rep, prod, top, tab1, even_only);
 
 	sibling_iterator sib=rep.begin(top);
 	while(sib!=rep.end(top)) {
-		sib->fl.bracket=str_node::b_round;
+		rep.set_bracket(sib, str_node::b_round);
 		++sib;
 		}
 
@@ -136,10 +136,10 @@ void lr_tensor::do_tableau(iterator& it, int dimension)
 				if((*tabit).row_size(r)%2!=0)
 					goto next_tab;
 
-		tt=tr.append_child(top, str_node(tab1->name));
+		tt=rep.append_child(top, str_node(tab1->name));
 		multiply(tt->multiplier, tabit->multiplicity);
 		for(unsigned int r=0; r<(*tabit).number_of_rows(); ++r)
-			multiply(tr.append_child(tt, str_node("1"))->multiplier, (*tabit).row_size(r));
+			multiply(rep.append_child(tt, str_node("1"))->multiplier, (*tabit).row_size(r));
 
 next_tab:
 		++tabit;

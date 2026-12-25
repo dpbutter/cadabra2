@@ -18,10 +18,10 @@ void Coordinate::validate(Kernel& k, std::shared_ptr<Ex> ex) const
 			  [&k](Ex::iterator i)
 				  {
 				  Ex tmp(i);
-				  tmp.begin()->fl.parent_rel=str_node::parent_rel_t::p_sub;
+				  tmp.set_parent_rel(tmp.begin(), str_node::parent_rel_t::p_sub);
 				  if(k.properties.get<Indices>(tmp.begin()))
 					  throw ConsistencyException("Object already has an Indices property attached to it.");
-				  tmp.begin()->fl.parent_rel=str_node::parent_rel_t::p_super;
+				  tmp.set_parent_rel(tmp.begin(), str_node::parent_rel_t::p_super);
 				  if(k.properties.get<Indices>(tmp.begin()))
 					  throw ConsistencyException("Object already has an Indices property attached to it.");
 				  return true;

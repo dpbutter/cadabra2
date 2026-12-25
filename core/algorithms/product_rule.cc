@@ -102,7 +102,7 @@ Algorithm::result_t product_rule::apply(iterator& it)
 		sibling_iterator ar=tr.begin(prodnode);
 		sibling_iterator pw=ar;
 		++pw;
-		sm->name=name_set.insert("\\prod").first;
+		rep.set_name(sm, name_set.insert("\\prod").first);
 		if(pw->is_integer())
 			multiply(sm->multiplier, *pw->multiplier);
 		else rep.append_child(sm, (iterator)pw);
@@ -142,7 +142,7 @@ Algorithm::result_t product_rule::apply(iterator& it)
 			++pw2;
 			if(*pw2->name=="\\sum") {
 				iterator tmp=rep.append_child(pw2, str_node("1"));
-				tmp->fl.bracket=rep.begin(pw2)->fl.bracket;
+				rep.set_bracket(tmp, rep.begin(pw2)->fl.bracket);
 				flip_sign(tmp->multiplier);
 				}
 			else {
@@ -153,7 +153,7 @@ Algorithm::result_t product_rule::apply(iterator& it)
 			}
 
 		iterator top=rep.begin();
-		cleanup_dispatch(kernel, tr, top);
+		cleanup_dispatch(kernel, rep, top);
 		}
 	else {
 		// replace the '\diff' with a '\sum' of diffs.
@@ -181,7 +181,7 @@ Algorithm::result_t product_rule::apply(iterator& it)
 			iterator dummy=rep.append_child(sm);
 			dummy=rep.replace(dummy, prodnode);
 //			if(tr.is_head(it))
-				dummy->fl.bracket=str_node::b_none;
+				rep.set_bracket(dummy, str_node::b_none);
 //			else dummy->fl.bracket=str_node::b_round;
 
 			sibling_iterator wrap=rep.begin(dummy);
@@ -190,7 +190,7 @@ Algorithm::result_t product_rule::apply(iterator& it)
 			// Replace this num'th factor with the original expression.
 			// We will then remove all that has to be removed.
 			iterator theD=rep.insert_subtree(wrap, it);  // iterator to the Derivative node
-			theD->fl.bracket=wrap->fl.bracket;
+			rep.set_bracket(theD, wrap->fl.bracket);
 			// Go to the 'prod' child of the \diff.
 			sibling_iterator repch=tr.begin(theD);
 			while(*repch->name!="\\prod" && *repch->name!="\\wedge") {
@@ -200,10 +200,10 @@ Algorithm::result_t product_rule::apply(iterator& it)
 				}
 			// Replace this 'prod' child with 'just' the factor to be replaced, i.e.
 			// remove all the other factors which have been taken out of the derivative.
-			wrap->fl.bracket=prodnode->fl.bracket;
-			repch=tr.replace(repch,wrap);
+			rep.set_bracket(wrap, prodnode->fl.bracket);
+			repch=rep.replace(repch,wrap);
 			// Erase the factor which we replaced with the \diff.
-			tr.erase(wrap);
+			rep.erase(wrap);
 
 			// Handle signs for anti-commuting derivatives.
 			multiply(dummy->multiplier, sign);
@@ -213,7 +213,7 @@ Algorithm::result_t product_rule::apply(iterator& it)
 			sibling_iterator theDargs=emptyD.begin(emptyD.begin());
 			while(theDargs!=emptyD.end(emptyD.begin())) {
 				if(theDargs->is_index()==false)
-					theDargs=tr.erase(theDargs);
+					theDargs=emptyD.erase(theDargs);
 				else ++theDargs;
 				}
 
@@ -241,8 +241,8 @@ Algorithm::result_t product_rule::apply(iterator& it)
 			//			  iterator repchi=repch;
 
 			// The 'dummy' iterator points to the \prod node.
-			cleanup_dispatch(kernel, tr, theD);
-			cleanup_dispatch(kernel, tr, dummy);
+			cleanup_dispatch(kernel, rep, theD);
+			cleanup_dispatch(kernel, rep, dummy);
 
 			++chl;
 			++num;
