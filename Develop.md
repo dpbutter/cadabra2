@@ -70,6 +70,10 @@ On top of the merges:
    `substitute`. Main script 1.20 s -> 1.10 s, `action3a` 16.7 s -> 13.7 s. See "Repeated tests of the
    same terms" below. Tests: `tests/substitute.cdb` test135.
 
+7. **Quick check of the indices** (`IndexClassifier::surely_consistent`), used by `check_indices` before
+   the full check. Main script 1.15 s -> 1.03 s, `action3a` 14.1 s -> 11.4 s. See "Quick check of the
+   indices" below. Test: `tests/dummies.cdb` test10 (also passes on `master`).
+
 The user's `prop_enhacements` (type-grouped property dictionary, Python property dictionary) is
 **not** included: once the caches are in it adds no speed (3.43 s against 3.39 s), and it changes
 which property wins when several match the same object (declaration order on `master`; by type,
@@ -126,14 +130,16 @@ at a time:
 | + single-symbol matching | 7.24 s | 7.87 s | 1.71 s |
 | + clearing the comparator later | 6.82 s | 7.35 s | 1.61 s |
 | + cheaper index classification | 6.05 s | 6.47 s | 1.46 s |
-| **+ finishing terms one by one** | **5.11 s** | **5.43 s** | not measured |
+| + finishing terms one by one | 5.11 s | 5.43 s | not measured |
+| **+ quick check of the indices** | **4.58 s** | **4.62 s** | not measured |
 
-(Last row: measured later, 3 runs at a time, when the row above it gave 6.09 s and 6.45 s.)
+(Last two rows: measured later, 3 runs at a time, each against the row above it, which then gave 6.09 s and
+6.45 s, and 5.23 s and 5.55 s.)
 
-| Script | `master` (1 run) | up to index classification | finishing terms one by one |
-|---|---|---|---|
-| `action2` | 38.9 s | 3.5 s | 3.2 s |
-| `action3a` | 170 s | 15.8 s | 13.7 s |
+| Script | `master` (1 run) | up to index classification | finishing terms one by one | quick check of the indices |
+|---|---|---|---|---|
+| `action2` | 38.9 s | 3.5 s | 3.2 s | 2.8 s |
+| `action3a` | 170 s | 15.8 s | 13.7 s | 11.4 s |
 
 For every change use `action2` and `big3` (only about 7% start-up and Python); before a commit also
 `action3a`. Of the example notebooks, `kerr` is no use here: about 89% of it is the sympy bridge.
@@ -228,6 +234,34 @@ With one term which needs 40 rewrites in a sum of 4000, `substitute` goes from 0
 - This needed a fix in `apply_deep`: when the node it was asked to act on got replaced by zero, the zero
   was propagated beyond that node.
 
+## Quick check of the indices
+
+After every change `rename_replacement_dummies` looks at the replacement. This took 21% of `action3a` and
+19% of `big3`, nearly all of it in classifying the indices. It never had to rename anything in the 130000
+calls from `collect_terms`, `sort_product`, `distribute`, `eliminate_kronecker` and `rename_dummies` in
+the heavier scripts, but it is what reports inconsistent indices.
+
+`surely_consistent` goes through the expression with short lists of index names, without allocating memory or
+copying trees. It answers "certainly consistent" or "do not know"; in the latter case the full check runs
+as before and reports the error, if there is one. It does not know for: the same index three times, a pair
+with both indices up or both down, a pair which also occurs elsewhere in the product, terms with different
+free indices, wildcards, indices with a multiplier, more than 24 different indices. In the four heavier
+scripts it settles 99.3% of 204000 checks. **It has to follow when `classify_indices` gets stricter.**
+
+| Script | before | quick check | instead: skip the check in the five algorithms |
+|---|---|---|---|
+| `action2` | 3.34 s | 2.76 s (-17%) | -13% |
+| `big2` | 5.23 s | 4.58 s (-12.5%) | not measured against "before" |
+| `big3` | 5.55 s | 4.62 s (-17%) | -13.5% |
+| `action3a` (1 run) | 14.06 s | 11.35 s (-19%) | -15% |
+| main script | 1.15 s | 1.03 s (-10.5%) | not measured |
+
+- Skipping (returning `l_applied_no_new_dummies`) also loses 13 of 19 errors in a set of wrong expressions, and
+  leaves `F_{m} (A_{m} B^{m} + A_{m} B^{m})` with an index which occurs three times. Do not do that.
+- Checked by running both checks side by side in a scratch build: about 650000 calls (test suite, heavier
+  scripts, random expressions), of which 144000 with an error; the quick check accepted none of these. Five
+  versions of it which were broken on purpose were all found by this comparison, and by test10.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
@@ -240,8 +274,7 @@ With one term which needs 40 rewrites in a sum of 4000, `substitute` goes from 0
    (`nset_t` iterators compared by their text). Where order does not matter, compare the interned
    iterators/pointers instead, or use hash maps.
 5. **`rename_replacement_dummies` / `classify_indices`** (15% inside `substitute`): index
-   classification per replacement. Partly done, see above: 0.11 s on the main script. Still open:
-   repeated work across rules and terms.
+   classification per replacement. Mostly done, see above (moving map entries, quick check).
 6. **Start-up**: importing sympy and matplotlib takes 0.27 s per process. Not a target (user's
    decision, 2026-12-24): it is a one-time cost which only shows because the test scripts are small.
 7. **`subtree_compare`** (10.5% self): the core comparison; check for avoidable calls (e.g. maps
