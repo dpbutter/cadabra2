@@ -472,6 +472,25 @@ Medians of 3 runs, against `claude/devel`. "Names" is the same table, but only l
 no rule for their label. Visiting nodes takes at most 120 ms (2%) in total, and that is the most that a map
 from labels to nodes could save in `substitute`, before its upkeep. Only 13 of the 196 calls (11 ms) have no candidate at all.
 
+**Contractions** (`057de58b`). Many rules are contractions, such as `\eps_{\alpha \beta} \eps^{\beta \gamma}`. In a product with
+many similar factors, the factors of the rule are nearly always there, but not contracted that way. In 20,000 terms of a
+complete calculation of the user, 749,000 rules were tried on products and 55,000 matched; only 91,000 had a needed
+contraction at the right children.
+
+- Each contraction between two factors of a rule (label and child of both ends) has a bit in `RuleTable`. They are part of the key
+  of the table, as rules with the same labels can have different contractions.
+- For a product, they are collected when the first rule has all its factors. A rule is only tried if all its contractions
+  occur. Positions of indices are not looked at; that would only take the 91,000 to 85,000.
+- They are not stored with the label of the product, as they change when an index is renamed, and labels do not.
+- Factors of a rule with a pattern for any number of children, or with an index such as `m#`, are left out: there we do not
+  know which child an index will match, or whether equal names are the same index.
+- With `CADABRA_DEBUG_LABELS`, rules skipped for this reason are tried anyway, and must not match.
+
+The largest `substitute` of that calculation went from 63.5 s to 46.3 s, all of them together from 147.6 s to 122.0 s, and
+the calculation from 503 s to 479 s (one run of each, side by side). `action2`, `big2`, `big3` and `action3a`: 2-4%.
+
+When timing long runs, use `time.monotonic`: on macOS it stops while the computer sleeps, and `time.time` does not.
+
 ### Labels in property lookups
 
 In `big3` and `action3a`, about 85% of the property lookups find nothing after one step in the candidate cache (~10 ns), and those
