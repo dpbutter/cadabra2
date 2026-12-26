@@ -95,7 +95,7 @@ namespace cadabra {
 					const std::string      *name, *child;
 					str_node::parent_rel_t  parent_rel;
 					};
-				static constexpr unsigned int max_size=24;
+				static constexpr unsigned int max_size=64;
 
 				const entry_t *find(const entry_t&) const;
 				bool           add(const entry_t&); // false if full

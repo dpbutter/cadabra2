@@ -341,7 +341,7 @@ the heavier scripts, but it is what reports inconsistent indices.
 copying trees. It answers "certainly consistent" or "do not know"; in the latter case the full check runs
 as before and reports the error, if there is one. It does not know for: the same index three times, a pair
 with both indices up or both down, a pair which also occurs elsewhere in the product, terms with different
-free indices, wildcards, indices with a multiplier, more than 24 different indices. In the four heavier
+free indices, wildcards, indices with a multiplier, more than 64 different indices. In the four heavier
 scripts it settles 99.3% of 204000 checks. **It has to follow when `classify_indices` gets stricter.**
 
 | Script | before | quick check | instead: skip the check in the five algorithms |
@@ -357,6 +357,10 @@ scripts it settles 99.3% of 204000 checks. **It has to follow when `classify_ind
 - Checked by running both checks side by side in a scratch build: about 650000 calls (test suite, heavier
   scripts, random expressions), of which 144000 with an error; the quick check accepted none of these. Five
   versions of it which were broken on purpose were all found by this comparison, and by test10.
+- The lists first had room for 24 names. In a complete calculation of the user (2026-12-26) products have more dummy
+  indices than that: the quick check gave up on 12% of the checks in a sample of 4000 terms. With 64 names (`11b1b8f2`)
+  it settled all of them, and the last stage of that calculation went from 229 s to 211 s (on `claude/devel-label`).
+  No difference for `action2`, `big3` and `action3a`.
 
 ## Replacement map
 
@@ -587,7 +591,9 @@ and computed the configuration `s.g.d` from these in every step. Two changes (`8
   negative ones. The class `configurations` now does this with a hash table, which also drops duplicates (about 3%).
 
 Results for `canonicalise` on `claude/devel-label`: 207 s -> 49 s for 472,208 terms, and 326 s -> 90 s for the
-complete calculation (which went from 759 s to 512 s). All results are the same; also for 900,000 random cases with
+complete calculation. The whole calculation went from 759 s to 512 s, but the script used for this timing also ran
+`collect_terms` after every algorithm, which the notebook of the user does not do; so these totals are too high, and
+the times for `canonicalise` a little. All results are the same; also for 900,000 random cases with
 metrics of each kind and repeated indices, comparing the old and the new function.
 
 ## Reading long sums
