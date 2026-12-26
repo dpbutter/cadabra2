@@ -478,6 +478,15 @@ Results for `canonicalise` on `claude/devel-label`: 207 s -> 49 s for 472,208 te
 complete calculation (which went from 759 s to 512 s). All results are the same; also for 900,000 random cases with
 metrics of each kind and repeated indices, comparing the old and the new function.
 
+## Reading long sums
+
+The preprocessor keeps the parts of a sum which it has read in `cur.parts`. For every term it puts `cur` on the stack
+`accus` and takes it off again, and both copied all earlier terms: quadratic in the number of terms. The original is
+cleared or removed right after, so `cur` is now moved (`654ebf72`, four lines in `PreProcessor.cc`). Note that `erase()`
+does not reset `is_index`, which still works because moving leaves the simple members as they were.
+
+8000 terms: 3.26 s -> 0.24 s. A rule with 13,268 terms (2.8 MB): 9.3 s -> 0.29 s. The time is now linear.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
