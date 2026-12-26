@@ -34,6 +34,7 @@ Remember: we want brackets around infix operators to be around every child,
 #include <stdexcept>
 #include <sstream>
 #include <internal/uniconv.h>
+#include <utility>
 #include "PreProcessor.hh"
 
 const char32_t preprocessor::orders[]     = { '!', tok_pow, '/', '*', tok_wedge,
@@ -447,7 +448,7 @@ bool preprocessor::unwind_(unsigned int onum, unsigned int bracketgoal, bool use
 			cur.parts.clear();
 			break;
 			}
-		cur=accus.back();
+		cur=std::move(accus.back());
 		accus.pop_back();
 		// if there was something at this level already, wrap the string just constructed
 		// in brackets
@@ -581,7 +582,7 @@ void preprocessor::parse_internal_()
 					if(tmp.size()==0 && onum==order_minus) // hack for "foo: -a-b"
 						tmp=U"0";
 					//					std::cerr << "pushing up |" << tmp << "| to " << orders[onum] << std::endl;
-					accus.push_back(cur);
+					accus.push_back(std::move(cur));
 					cur.erase();
 					cur.parts.push_back(tmp);
 					cur.order=onum;
@@ -596,7 +597,7 @@ void preprocessor::parse_internal_()
 						// for "a = b c + e" we need to push back
 						// for "[a b, c]"    we don't.
 						if(onum<cur.order)
-							accus.push_back(cur);
+							accus.push_back(std::move(cur));
 						cur.parts.clear();
 						cur.parts.push_back(tmp);
 						cur.order=onum;
@@ -622,7 +623,7 @@ void preprocessor::parse_internal_()
 			//			 std::cerr << "is index before entering: " << cur.is_index << std::endl;
 			cur.bracket=ind; // remember the bracket, so that we can add it when we return to this level.
 			//			std::cerr << "is index after entering: " << cur.is_index << std::endl;
-			accus.push_back(cur);
+			accus.push_back(std::move(cur));
 			if(is_link_(prev_token)) cur.is_index=true;
 			else                     cur.is_index=false;
 			cur.erase();
