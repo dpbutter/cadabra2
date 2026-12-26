@@ -303,7 +303,12 @@ void NotebookWindow::on_realize()
 	cdbapp->set_accel_for_action("cdb.EditPaste",              "<Primary>V");
 	cdbapp->set_accel_for_action("cdb.EditInsertAbove",        "<alt>Up");
 	cdbapp->set_accel_for_action("cdb.EditInsertBelow",        "<alt>Down");
+#ifdef __APPLE__
+	// The 'delete' key on a Mac keyboard is BackSpace; Delete is fn+delete.
+	cdbapp->set_accels_for_action("cdb.EditDelete",            {"<ctrl>BackSpace", "<ctrl>Delete"});
+#else
 	cdbapp->set_accel_for_action("cdb.EditDelete",             "<ctrl>Delete");
+#endif
 	cdbapp->set_accel_for_action("cdb.EditFind",               "<control>F");
 	cdbapp->set_accel_for_action("cdb.EditFindNext",           "<control>G");
 	cdbapp->set_accel_for_action("cdb.EditMakeCellTeX",        "<control><shift>L");
