@@ -1,4 +1,5 @@
 #include "Compare.hh"
+#include <boost/container/small_vector.hpp>
 #include "Algorithm.hh" // FIXME: only needed because index_iterator is in there
 #include "Exceptions.hh"
 #include <sstream>
@@ -1607,30 +1608,29 @@ namespace cadabra {
 
 	int Ex_comparator::can_swap_ilist_ilist(Ex::iterator obj1, Ex::iterator obj2)
 		{
-		int sign=1;
-
-		index_iterator it1=index_iterator::begin(properties, obj1);
-		while(it1!=index_iterator::end(properties, obj1)) {
-			index_iterator it2=index_iterator::begin(properties, obj2);
-			while(it2!=index_iterator::end(properties, obj2)) {
+		// The sign can only come from indices with a declared commuting behaviour, which
+		// are rare. So collect those first, instead of testing all pairs of indices.
+		typedef boost::container::small_vector<const CommutingBehaviour *, 8> behaviours_t;
+		auto collect = [this](Ex::iterator obj, behaviours_t& ret) {
+			const index_iterator end=index_iterator::end(properties, obj);
+			for(index_iterator it=index_iterator::begin(properties, obj); it!=end; ++it) {
+				const CommutingBehaviour *com=properties.get<CommutingBehaviour>(it, true);
 				// Only deal with real indices here, i.e. those carrying an Indices property.
-				const Indices *ind1=properties.get<Indices>(it1, true);
-				const Indices *ind2=properties.get<Indices>(it2, true);
-				if(ind1!=0 && ind2!=0) {
-					const CommutingBehaviour *com1 =properties.get<CommutingBehaviour>(it1, true);
-					const CommutingBehaviour *com2 =properties.get<CommutingBehaviour>(it2, true);
-
-					if(com1!=0  &&  com1 == com2)
-						sign *= com1->sign();
-
-					if(sign==0) break;
-					}
-				++it2;
+				if(com!=0 && properties.get<Indices>(it, true)!=0)
+					ret.push_back(com);
 				}
-			if(sign==0) break;
-			++it1;
-			}
+			};
 
+		behaviours_t coms1, coms2;
+		collect(obj1, coms1);
+		if(coms1.empty()) return 1;
+		collect(obj2, coms2);
+
+		int sign=1;
+		for(auto com1: coms1)
+			for(auto com2: coms2)
+				if(com1==com2)
+					sign*=com1->sign();
 		return sign;
 		}
 
