@@ -491,9 +491,13 @@ contraction at the right children.
 - With `CADABRA_DEBUG_LABELS`, rules skipped for this reason are tried anyway, and must not match.
 
 The largest `substitute` of that calculation went from 63.5 s to 46.3 s, all of them together from 147.6 s to 122.0 s, and
-the calculation from 503 s to 479 s (one run of each, side by side). `action2`, `big2`, `big3` and `action3a`: 2-4%.
+the calculation from 503 s to 479 s (one run of each, side by side). The script used for this timing also ran
+`collect_terms` after every algorithm, which the notebook of the user does not do, in both runs. So the totals are too
+high; the difference should be about right. With this corrected the calculation takes 391 s, and 651 s for the version
+without the changes to xperm, the preprocessor and contractions. `action2`, `big2`, `big3` and `action3a`: 2-4%.
 
-When timing long runs, use `time.monotonic`: on macOS it stops while the computer sleeps, and `time.time` does not.
+When wrapping algorithms in Python to time them: `post_process` is looked up in the scope of the caller, so a wrapper in
+another module can change which one runs. When timing long runs, use `time.monotonic`: on macOS it stops while the computer sleeps, and `time.time` does not.
 
 ### Labels in property lookups
 
