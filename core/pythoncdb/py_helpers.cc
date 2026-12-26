@@ -25,12 +25,7 @@ namespace cadabra {
 
 	bool scope_has(const py::dict& dict, const std::string& obj)
 		{
-		for (const auto& item : dict) {
-			if (item.first.cast<std::string>() == obj) {
-				return true;
-				}
-			}
-		return false;
+		return dict.contains(obj);
 		}
 
 	// The `install_prefix` function of `InstallPrefix.cc` will return the
