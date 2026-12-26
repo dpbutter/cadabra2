@@ -450,6 +450,15 @@ the whole dictionary, converting every key to a `std::string`; it now asks the d
 with many operations on small expressions, and more so if many names are defined: `action3a` 6.76 to 5.85 s (-14%), and
 about 1% or less for `action2`, `big2` and `big3`. Keys which are not strings are now ignored; converting them could give an error.
 
+## Brackets when printing long sums
+
+`DisplayTerminal::needs_brackets` looked up the position of every node it prints, by counting from the first child, so
+printing a long sum took quadratic time. Only the children of a `\frac` need it, so it is now looked up only for those.
+In a profile of `big3` this takes `needs_brackets` from 258 ms to 1 ms (-10% in total); 1-2% or less for the others.
+
+Tried and dropped: in `apply_deep`, skipping the depth of a node until something has changed, and comparing the name with
+`\ldots` by pointer in `Ex::is_hidden`. The time moved to `tree::parent`, without a measurable gain.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
