@@ -443,6 +443,13 @@ The maps still compare names alphabetically, since their order can affect the ou
 two terms. It counted all of them, which takes quadratic time if many terms of a long sum vanish. It now stops at three.
 `action3a` 6.92 to 6.79 s (-2%); no difference for `action2`, `big2` and `big3`.
 
+## Looking up names in a Python scope
+
+`scope_has` tells whether a Python scope contains a name, e.g. `__cdbkernel__` whenever the kernel is needed. It went through
+the whole dictionary, converting every key to a `std::string`; it now asks the dictionary. This matters for Python code
+with many operations on small expressions, and more so if many names are defined: `action3a` 6.76 to 5.85 s (-14%), and
+about 1% or less for `action2`, `big2` and `big3`. Keys which are not strings are now ignored; converting them could give an error.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
