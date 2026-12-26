@@ -59,13 +59,13 @@ namespace cadabra {
 		// further down the line if there still is a match.
 
 		// Compare multipliers. Skip this step if one of the objects is a rational and the
-		// other not, as in that case we are matching values to symbols.
-		if( one->is_rational()==two->is_rational() ) {
-			if(compare_multiplier==-2 && !two->is_name_wildcard() && !one->is_name_wildcard())
-				if(one->multiplier != two->multiplier) {
-					if(*one->multiplier < *two->multiplier) return 2;
-					else return -2;
-					}
+		// other not, as in that case we are matching values to symbols. The multipliers are
+		// nearly always the same, so test that first; the other tests have to look at the names.
+		if(compare_multiplier==-2 && one->multiplier != two->multiplier) {
+			if(one->is_rational()==two->is_rational() && !two->is_name_wildcard() && !one->is_name_wildcard()) {
+				if(*one->multiplier < *two->multiplier) return 2;
+				else return -2;
+				}
 			}
 
 		int  mult=2;
@@ -247,6 +247,9 @@ namespace cadabra {
 
 	bool subtree_exact_equal(const Properties* properties, Ex::iterator one, Ex::iterator two, int mod_prel, bool checksets, int compare_multiplier, bool literal_wildcards)
 		{
+		// Names are unique, so there is no need to find out how they are ordered.
+		if(literal_wildcards && one->name!=two->name) return false;
+
 		int cmp=subtree_compare(properties, one, two, mod_prel, checksets, compare_multiplier, literal_wildcards);
 		//	std::cout << *one->name << " == " << *two->name << " : " << cmp << std::endl;
 		if(cmp==0) return true;
