@@ -428,7 +428,11 @@ void Algorithm::propagate_zeroes(post_order_iterator& it, const iterator& topnod
 			}
 		}
 	else if(*walk->name=="\\sum") {
-		if(tr.number_of_children(walk)>2) {
+		// Do not count all terms: that would take quadratic time if many terms of a long sum vanish.
+		int seen=0;
+		for(sibling_iterator sib=tr.begin(walk); sib!=tr.end(walk) && seen<3; ++sib)
+			++seen;
+		if(seen>2) {
 			if(tr.is_valid(tr.next_sibling(it))) {
 				it=tr.erase(it);
 				it.descend_all();
