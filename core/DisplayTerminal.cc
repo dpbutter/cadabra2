@@ -38,14 +38,14 @@ bool DisplayTerminal::needs_brackets(Ex::iterator it)
 
 	//	Ex::iterator parent_it = tree.parent(it);
 	Ex::iterator child_it  = it;
-	int child_num = tree.index(it);
 
-	std::string parent=*tree.parent(it)->name;
-	std::string child =*it->name;
+	const std::string& parent=*tree.parent(it)->name;
+	const std::string& child =*it->name;
 
 	if(parent=="\\partial" && child=="\\sum") return true;
 
-	if(parent=="\\frac" && ( child=="\\sum" || child=="\\prod" || (*child_it->multiplier!=1 && child_num>0) )) return true;
+	// Only get the index of the child when needed; for long sums that is slow.
+	if(parent=="\\frac" && ( child=="\\sum" || child=="\\prod" || (*child_it->multiplier!=1 && tree.index(it)>0) )) return true;
 
 	if(parent=="\\pow" && ( !it->is_integer() || child=="\\prod" || child=="\\sum" || child=="\\pow")  ) return true;
 
