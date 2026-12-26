@@ -5,15 +5,16 @@
 #include "Compare.hh"
 #include "Grouping.hh"
 #include "Kernel.hh"
+#include "Exceptions.hh"
 #include "PatternStore.hh"
-#include "properties/Coordinate.hh"
-#include "properties/Indices.hh"
 #include "properties/AntiCommuting.hh"
 #include "properties/AntiSymmetric.hh"
+#include "properties/Coordinate.hh"
+#include "properties/Indices.hh"
 #include "properties/Integer.hh"
 #include "properties/KroneckerDelta.hh"
+#include "properties/NonCommuting.hh"
 #include "properties/Symmetric.hh"
-#include "Exceptions.hh"
 #include <functional>
 #include <random>
 #include <type_traits>
@@ -79,6 +80,44 @@ static Ex make_product()
 	ex.append_child(ex.begin(), str_node("A"));
 	ex.append_child(ex.begin(), str_node("B"));
 	return ex;
+	}
+
+TEST_CASE("C++: signs from moving indices", "[can_swap]")
+	{
+	Kernel k;
+	auto declare = [&](property *p, const char *pat, const char *args) {
+		k.inject_property(p, k.ex_from_string(pat), args ? k.ex_from_string(args) : 0);
+		};
+	declare(new Indices(), "{a,b}", "anti");
+	declare(new Indices(), "{c,d}", "anti2");
+	declare(new Indices(), "{m,n}", "vector");
+	declare(new Indices(), "{p,q}", "noncom");
+	declare(new AntiCommuting(), "{a,b}", 0);
+	declare(new AntiCommuting(), "{c,d}", 0);
+	declare(new NonCommuting(),  "{p,q}", 0);
+	declare(new AntiCommuting(), "{x,y}", 0);
+
+	auto sign = [&](const char *one, const char *two) {
+		Ex_comparator comp(k.properties);
+		return comp.can_swap(k.ex_from_string(one)->begin(), k.ex_from_string(two)->begin(), Ex_comparator::match_t::no_match_less);
+		};
+	// For products, the sign from the indices is included; Z only serves to make a product.
+	REQUIRE( sign("A Z", "B") == 1 );
+	REQUIRE( sign("A_{m} Z", "B_{n}") == 1 );
+	REQUIRE( sign("A_{a} Z", "B_{m}") == 1 );
+	REQUIRE( sign("A_{a} Z", "B_{b}") == -1 );
+	REQUIRE( sign("A^{a}_{m} Z", "B_{n b}") == -1 );
+	REQUIRE( sign("A_{a b} Z", "B_{b}") == 1 );
+	REQUIRE( sign("A_{a b a} Z", "B_{b}") == -1 );
+	// Not declared to anti-commute with each other.
+	REQUIRE( sign("A_{a} Z", "B_{c}") == 1 );
+	REQUIRE( sign("A_{a c} Z", "B_{d b}") == 1 );
+	REQUIRE( sign("A_{a c} Z", "B_{d m}") == -1 );
+	REQUIRE( sign("A_{p} Z", "B_{q}") == 0 );
+	REQUIRE( sign("A_{a p} Z", "B_{q b}") == 0 );
+	REQUIRE( sign("A_{a p}", "B_{q b}") == 0 );
+	// Without an Indices property.
+	REQUIRE( sign("A_{x} Z", "B_{y}") == 1 );
 	}
 
 TEST_CASE("C++: moving an Ex", "[ex_move]")

@@ -500,6 +500,17 @@ This takes property lookups in `action3a` from about 700 ms to 160 ms. Medians o
 of indices in the maps of `IndexClassifier`, which labels leave out on purpose. Most of the rest are factors which do match. Only about 60 ms
 (`cleanup_productlike`, `sort_product`, `collect_identical_tensors`) could be skipped by label.
 
+## Signs from moving indices
+
+`can_swap` works out whether two factors commute. Most of its time (about 80%) went into `can_swap_ilist_ilist`, which
+looked up `Indices` and `CommutingBehaviour` for both indices of every pair, though the result only depends on indices
+which have been declared to commute, anti-commute or not commute, which is rare. It now collects those first, and is
+done if the first object has none. Medians: `big2` 2.86 to 2.77 s (-3%), `big3` 2.98 to 2.91 s (-2%), `action3a` 7.31 to 7.22 s
+(-1%), `action2` within the noise (-0.6%).
+
+Not changed: for two objects which are not products or sums, `can_swap` returns 1 at the end instead of the sign from the
+indices, so for those only non-commuting indices have an effect.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
