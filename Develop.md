@@ -411,7 +411,7 @@ not e.g. `1.0`. Medians, 1-4 runs at a time, output identical to `master`:
 
 Nodes can carry a label: the number of the pattern of the subtree in the `PatternStore` of the
 kernel. A pattern consists of the names of the nodes, with these exceptions: of an index only the
-type counts (the `Indices` set, or "other"), multipliers are left out, and all sums have the same
+type counts (the `Indices` set, a coordinate or number, or not declared), multipliers are left out, and all sums have the same
 pattern, and so have all products (in the position of an index they count as indices). The aim is to skip comparisons of objects whose labels show
 that they cannot match. This is the node map work without the map, and with labels computed on
 request (`kernel.patterns->pattern_of(it)`) instead of after every change.
@@ -471,6 +471,34 @@ Medians of 3 runs, against `claude/devel`. "Names" is the same table, but only l
 **Looking for the patterns of a rule in the tree instead?** In `action3a`, 2.47 of the 2.54 million visited nodes have
 no rule for their label. Visiting nodes takes at most 120 ms (2%) in total, and that is the most that a map
 from labels to nodes could save in `substitute`, before its upkeep. Only 13 of the 196 calls (11 ms) have no candidate at all.
+
+### Labels in property lookups
+
+In `big3` and `action3a`, about 85% of the property lookups find nothing after one step in the candidate cache (~10 ns), and those
+with a simple pattern take 15-25 ns; labels cannot improve on that. The expensive ones (0.5-2 us) match a pattern such as
+`\delta^{m}_{n}`, or look for a common property of two objects. Their results are now kept, by label.
+
+- The key is `PatternStore::position_label`: the label and the positions of the children. Without the positions, up to 40% of the
+  lookups of a property would get a wrong answer from an object with the same label.
+- It is only used if the result cannot depend on anything else (`position_label_suffices`). Each pattern has to be
+  `name{#}` or have only indices, with different names, which are not coordinates or numbers and cannot take
+  values other than numbers. Nodes with coordinates, numbers, or brackets around a child are always looked up in full.
+- Properties inherited from children are found in the children, as before.
+- The results are part of the candidate cache, so they go when the properties change.
+- With `CADABRA_DEBUG_LABELS`, each result found by label is compared with a full lookup.
+
+This takes property lookups in `action3a` from about 700 ms to 160 ms. Medians of 3 runs:
+
+| script | `claude/devel` | labels in `substitute` | and in lookups |
+|---|---|---|---|
+| `action2` | 1.79 s | 1.36 s (-24%) | 1.20 s (-33%) |
+| `big2` | 2.86 s | 2.39 s (-16%) | 2.02 s (-29%) |
+| `big3` | 2.98 s | 2.49 s (-16%) | 2.08 s (-30%) |
+| `action3a` | 7.30 s | 5.79 s (-21%) | 5.19 s (-29%) |
+
+**What is left for labels.** Comparing objects takes 670 ms of 5.0 s in `action3a`, but about 400 ms of that compares the names
+of indices in the maps of `IndexClassifier`, which labels leave out on purpose. Most of the rest are factors which do match. Only about 60 ms
+(`cleanup_productlike`, `sort_product`, `collect_identical_tensors`) could be skipped by label.
 
 ## Candidates for further squeezing (not done; estimates)
 
