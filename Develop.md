@@ -530,6 +530,12 @@ The maps still compare names alphabetically, since their order can affect the ou
 | `big3` | 2.92 s | 2.83 s (-3%) | 2.77 s (-5%) |
 | `action3a` | 7.22 s | 7.09 s (-2%) | 6.94 s (-4%) |
 
+## Zero terms in long sums
+
+`Algorithm::propagate_zeroes` removes a term which has become zero from a sum, and has to know whether the sum has more than
+two terms. It counted all of them, which takes quadratic time if many terms of a long sum vanish. It now stops at three.
+`action3a` 6.92 to 6.79 s (-2%); no difference for `action2`, `big2` and `big3`.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main
