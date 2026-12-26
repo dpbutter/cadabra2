@@ -35,7 +35,7 @@ void canonical_perm_ext(int *perm, int n,
 
 void inverse(int *p, int *ip, int n);
 int onpoints(int point, int *p, int n);
-void copy_list(int *list1, int *list2, int n);
+void copy_list(const int *list1, int *list2, int n);
 
 
 #endif

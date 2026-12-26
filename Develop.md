@@ -552,6 +552,25 @@ In a profile of `big3` this takes `needs_brackets` from 258 ms to 1 ms (-10% in 
 Tried and dropped: in `apply_deep`, skipping the depth of a node until something has changed, and comparing the name with
 `\ldots` by pointer in `Ex::is_hidden`. The time moved to `tree::parent`, without a measurable gain.
 
+## Canonicalising terms with many arrangements
+
+Found with a complete calculation of the user (2026-12-26; sums of up to 800,000 terms), where 90% of `canonicalise`
+was spent in xperm. The benchmarks above hardly show this: their terms have few arrangements. In a sample of the
+large sum there were about 290 per term.
+
+`double_coset_rep` fixes the slots one by one, and keeps all candidates which are still possible. For each it stored
+an element `s` of the slot symmetries, an element `d` of the dummy symmetries and the list of slots which led to it,
+and computed the configuration `s.g.d` from these in every step. Two changes (`87a59751`):
+
+- Only `s.g.d` is kept. The next candidates are `u.(s.g.d).v^-1`, in which `u` and `v` only depend on the step and on
+  one point each, so they are computed once per step.
+- If a configuration appears with both signs, the term is zero. This was found by comparing all positive with all
+  negative ones. The class `configurations` now does this with a hash table, which also drops duplicates (about 3%).
+
+Results for `canonicalise` on `claude/devel-label`: 207 s -> 49 s for 472,208 terms, and 326 s -> 90 s for the
+complete calculation (which went from 759 s to 512 s). All results are the same; also for 900,000 random cases with
+metrics of each kind and repeated indices, comparing the old and the new function.
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main

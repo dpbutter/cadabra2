@@ -7,6 +7,7 @@
 #include "Kernel.hh"
 #include "Exceptions.hh"
 #include "PatternStore.hh"
+#include "modules/xperm_new.h"
 #include "properties/AntiCommuting.hh"
 #include "properties/AntiSymmetric.hh"
 #include "properties/Coordinate.hh"
@@ -650,4 +651,60 @@ TEST_CASE("C++: property lookup by label", "[patterns]")
 	REQUIRE( num_found > 300 );
 	REQUIRE( results[0]==results[1] );
 	REQUIRE( results[0]==results[2] );
+	}
+
+TEST_CASE("C++: canonical_perm_ext gives equivalent configurations the same form", "[xperm]")
+	{
+	// Two tensors with the pair symmetries of a Riemann tensor, symmetric
+	// under exchange, with all 8 indices contracted. Points 9 and 10 hold
+	// the sign.
+	const int n=10;
+	using perm_t = std::vector<int>;
+	std::vector<perm_t> S = {
+		{2,1,3,4,5,6,7,8,10,9}, {1,2,4,3,5,6,7,8,10,9}, {3,4,1,2,5,6,7,8,9,10},
+		{1,2,3,4,6,5,7,8,10,9}, {1,2,3,4,5,6,8,7,10,9}, {1,2,3,4,7,8,5,6,9,10},
+		{5,6,7,8,1,2,3,4,9,10}
+		};
+
+	for(int metric : {1, -1, 0}) {
+		// Dummy pairs (1,2), (3,4), ... can be exchanged, and with a metric
+		// the two indices of a pair can be exchanged as well.
+		std::vector<perm_t> D = {
+			{3,4,1,2,5,6,7,8,9,10}, {1,2,5,6,3,4,7,8,9,10}, {1,2,3,4,7,8,5,6,9,10}
+			};
+		if(metric==1)  D.push_back({2,1,3,4,5,6,7,8,9,10});
+		if(metric==-1) D.push_back({2,1,3,4,5,6,7,8,10,9});
+
+		auto canonical = [&](perm_t g) {
+			perm_t base={1,2,3,4,5,6,7,8}, dummies=base, gs, res(n);
+			for(auto& s: S) gs.insert(gs.end(), s.begin(), s.end());
+			int length=8, mQ=metric, none=0;
+			canonical_perm_ext(g.data(), n, 1, base.data(), 8, gs.data(), S.size(),
+			                   &none, 0, &length, 1, dummies.data(), 8, &mQ,
+			                   &none, 0, &none, 0, res.data());
+			return res;
+			};
+		auto then = [&](const perm_t& a, const perm_t& b) {
+			perm_t res(n);
+			for(int i=0; i<n; ++i) res[i]=b[a[i]-1];
+			return res;
+			};
+
+		std::mt19937 rnd(1);
+		int zeroes=0, others=0;
+		for(int i=0; i<300; ++i) {
+			perm_t g={1,2,3,4,5,6,7,8,9,10};
+			for(int k=7; k>0; --k) std::swap(g[k], g[rnd()%(k+1)]);
+			auto form = canonical(g);
+			for(int k=0; k<10; ++k) {
+				g=then(S[rnd()%S.size()], g);
+				g=then(g, D[rnd()%D.size()]);
+				}
+			CHECK(canonical(g)==form);
+			if(form[0]==0) ++zeroes;
+			else           ++others;
+			}
+		CHECK((zeroes>0)==(metric==1)); // antisymmetric pair contracted with a symmetric metric
+		CHECK(others>0);
+		}
 	}

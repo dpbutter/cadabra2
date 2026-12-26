@@ -49,6 +49,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <vector>
 #include "xperm_new.h"
@@ -66,7 +68,7 @@ void print_array(int *array, int m, int n, int nl);
 
 /* Lists */
 int equal_list(int *list1, int *list2, int n);
-void copy_list(int *list1, int *list2, int n);
+void copy_list(const int *list1, int *list2, int n);
 int position(int i, int *list, int n);
 int position_list(int *matrix, int m, int *row, int n);
 void zeros(int *list, int n);
@@ -249,14 +251,14 @@ int equal_list(int *list1, int *list2, int n)
 */
 
 /* Old code
-void copy_list(int *list1, int *list2, int n) {
+void copy_list(const int *list1, int *list2, int n) {
 	while(n--) *(list2+n) = *(list1+n);
 			}
 */
 
 /* KP, 7 May 2006 */
 /* KP, 26 Nov 2007: memcpy changed to memmove */
-void copy_list(int *list1, int *list2, int n)
+void copy_list(const int *list1, int *list2, int n)
 	{
 	if (n==0) return;
 	memmove(list2, list1, n*sizeof(int));
@@ -551,17 +553,6 @@ void product(int *p1, int *p2, int *p, int n)
 
 	}
 
-/* Taken out KP */
-/* TAB1 is an element of S; TAB2 is an element of D */
-void F2(int *TAB1, int *g, int *TAB2, int *sgd, int n)
-	{
-	int *tmp= (int*)malloc(n*sizeof(int));
-
-	product(TAB1, g, tmp, n);
-	product(tmp, TAB2, sgd, n);
-
-	free(tmp);
-	} /* End of function F2 */
 
 /**********************************************************************/
 
@@ -1771,147 +1762,63 @@ void SGSD(int *vds, int vdsl, int *dummies, int dl, int *mQ,
 * Note that n = dl + dr. The result is stored in dcr.
 */
 
-class alphastruct {
+/* The different configurations s.g.d found in one step of double_coset_rep.
+Permutations are compared without their last two points, which hold the
+sign. Uses a hash table with open addressing. */
+
+class configurations {
 	public:
-		alphastruct();
-		/* Move only, so that a growing vector does not copy the lists */
-		alphastruct(alphastruct&&) = default;
+		configurations(int n_) : n(n_), num(0), table(64, -1) {}
 
-		void init(int n);
+		enum class result_t { is_new, known, known_opposite_sign };
 
-		int *L; 	/* We assume that elements of L cannot
-						be repeated. I only have experimental
-							evidence for this */
-		int Ll;
-		int *s;
-		int *d;
-		int *o;
+		void clear()
+			{
+			num=0;
+			perms.clear();
+			std::fill(table.begin(), table.end(), -1);
+			}
+
+		result_t insert(const int *perm)
+			{
+			if(2*(num+1)>table.size()) grow();
+			size_t slot=find(perm);
+			if(table[slot]!=-1) {
+				bool same_sign = perms[table[slot]*n+n-2]==perm[n-2];
+				return same_sign ? result_t::known : result_t::known_opposite_sign;
+				}
+			table[slot]=num++;
+			perms.insert(perms.end(), perm, perm+n);
+			return result_t::is_new;
+			}
+
+		size_t     size() const                { return num; }
+		const int *operator[](size_t i) const  { return &perms[i*n]; }
 
 	private:
-		std::unique_ptr<int[]> data; /* L, s, d and o, one after the other */
+		size_t           n, num;
+		std::vector<int> perms;  // all permutations, one after the other
+		std::vector<int> table;  // number of the permutation, or -1
+
+		// The slot which holds this permutation, or the empty slot where it should go.
+		size_t find(const int *perm) const
+			{
+			uint64_t h=0;
+			for(size_t i=0; i+2<n; ++i)
+				h=(h^perm[i])*0x9E3779B97F4A7C15ull;
+			size_t slot=(h>>32) & (table.size()-1);
+			while(table[slot]!=-1 && !std::equal(perm, perm+n-2, perms.begin()+table[slot]*n))
+				slot=(slot+1) & (table.size()-1);
+			return slot;
+			}
+
+		void grow()
+			{
+			table.assign(2*table.size(), -1);
+			for(size_t i=0; i<num; ++i)
+				table[find(&perms[i*n])]=i;
+			}
 	};
-
-alphastruct::alphastruct()
-	: L(0), Ll(0), s(0), d(0), o(0)
-	{
-	}
-
-void alphastruct::init(int n)
-	{
-	data.reset(new int[4*n]);
-	L = data.get();
-	s = L+n;
-	d = s+n;
-	o = d+n;
-	}
-
-void TAB(std::vector<alphastruct>& ALPHA, int *L, int Ll, int *s1, int *d1, int n)
-	{
-	int i;
-	int l=0;
-
-	/* Search ALPHA for the l corresponding to L */
-	//	std::cout << ALPHA.size() << ", " << Ll << std::endl;
-	for (i=0; i<Ll; i++) l=ALPHA[l].o[L[i]-1];
-	/* Copy permutations of element l */
-	copy_list(ALPHA[l].s, s1, n);
-	copy_list(ALPHA[l].d, d1, n);
-	}
-
-void F1(std::vector<alphastruct>& ALPHA, int *L, int Ll, int *g, int *list, int *listl, int n, int Deltabl, int *Deltab, int *DeltaD)
-	{
-	int c, c1, c2;
-	int *sgd=  (int*)malloc(n*sizeof(int));
-	int *TAB1= (int*)malloc(n*sizeof(int));
-	int *TAB2= (int*)malloc(n*sizeof(int));
-	int *tmp=  (int*)malloc(n*sizeof(int));
-
-	TAB(ALPHA, L, Ll, TAB1, TAB2, n);
-
-	/* Compute s.g.d */
-	F2(TAB1, g, TAB2, sgd, n);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-	printf("With L=");
-	print_list(L, Ll, 0);		/*PPC*/
-	printf(" we get sgd: ");
-	print_perm(sgd, n, 1);		/*PPC*/
-#endif								/*PPC*/
-	/* Images of Deltab under sgd. Note that tmp has length
-	Deltabl */
-	for (c=0; c<Deltabl; c++)
-		tmp[c] = onpoints(Deltab[c], sgd, n);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-	printf(" which maps slots in Deltab to indices list: ");/*PPC*/
-	print_list(tmp, Deltabl, 1);			/*PPC*/
-#endif								/*PPC*/
-	/* Orbits of DeltaD containing the points in tmp */
-	int oi;
-	for (c1=0; c1<Deltabl; c1++) {
-		oi = DeltaD[tmp[c1]-1];
-		if(oi) {
-			for(c2=0; c2<n; c2++) {
-				if ((DeltaD[c2]==oi) &&
-				      (!position(c2+1, list, *listl)))
-					list[(*listl)++] = c2+1;
-				}
-			}
-		}
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-	printf(" whose points belong to orbits ");		/*PPC*/
-	print_list(list, *listl, 1);				/*PPC*/
-#endif								/*PPC*/
-	free(sgd);
-	free(TAB1);
-	free(TAB2);
-	free(tmp);
-	}
-
-
-/* Consistency check */
-int consistency(int *array, int m, int n)
-	{
-	int *arrayp= (int*)malloc(m*n*sizeof(int)), arraypl;
-	int *arrayn= (int*)malloc(m*n*sizeof(int)), arraynl;
-	int i, ip, in, ret;
-
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-	printf("Checking consistency in m:%d, n:%d\n", m, n);	/*PPC*/
-	print_array_perm(array, m, n, 1);			/*PPC*/
-#endif								/*PPC*/
-
-	/* Detect sign of permutation */
-	arraypl=0;
-	arraynl=0;
-	for(i=0; i<m; i++) {
-		if (array[i*n+n-2]<array[i*n+n-1]) /* Positive */
-			copy_list(array+i*n, arrayp+(arraypl++)*n, n);
-		else                               /* Negative */
-			copy_list(array+i*n, arrayn+(arraynl++)*n, n);
-		}
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-	printf("Found positive perms: %d\n", arraypl);		/*PPC*/
-	printf("Found negative perms: %d\n", arraynl);		/*PPC*/
-#endif								/*PPC*/
-	/* Here there are arraynl*arraypl comparisons. This
-		should be improved with a better intersection
-	algorithm which sorts the lists in advance */
-	ret = 1; /* True */
-	for (in=0; in<arraynl; in++) {
-		for (ip=0; ip<arraypl; ip++) {
-			if (equal_list(arrayp+ip*n, arrayn+in*n, n-2)) {
-				ret = 0; /* False */
-				break;
-				}
-			}
-		}
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-	if (ret) printf("Found no problem in check\n");		/*PPC*/
-	else printf("Found perm with two signs.\n");		/*PPC*/
-#endif								/*PPC*/
-	free(arrayp);
-	free(arrayn);
-	return(ret);
-	}
 
 
 void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
@@ -1919,8 +1826,8 @@ void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
                       int *vrs, int vrsl, int *repes, int rl, int *dcr)
 	{
 
-	int i, j, l, jj, kk, c;         /* Counters */
-	int result;
+	int i, c;         /* Counters */
+	int result=1;
 	/* Inverse of permutation g */
 	int *ig=            (int*)malloc(  n*sizeof(int));
 	/* All drummies, both the pair-dummies and the repes */
@@ -1948,18 +1855,7 @@ void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
 	int *nuD=           (int*)malloc(n*n*sizeof(int));
 	int *wD=            (int*)malloc(  n*sizeof(int));
 	int *Deltap=        (int*)malloc(  n*sizeof(int)), Deltapl;
-	int *NEXT=          (int*)malloc(  n*sizeof(int)), NEXTl;
-	int *L=             (int*)malloc(  n*sizeof(int)), Ll;
-	int *L1=            (int*)malloc(  n*sizeof(int)), L1l;
-	int *s=             (int*)malloc(  n*sizeof(int));
-	int *d=             (int*)malloc(  n*sizeof(int));
-	int *list1=         (int*)malloc(  n*sizeof(int)), list1l;
-	int *list2=         (int*)malloc(  n*sizeof(int)), list2l;
 	int *perm1=         (int*)malloc(  n*sizeof(int));
-	int *perm2=         (int*)malloc(  n*sizeof(int));
-	int *perm3=         (int*)malloc(  n*sizeof(int));
-	int *s1=            (int*)malloc(  n*sizeof(int));
-	int *d1=            (int*)malloc(  n*sizeof(int));
 
 
 	/* We use Renato's notation, with g mapping slots to indices */
@@ -1968,32 +1864,13 @@ void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
 	*                       DEFINITIONS
 	**************************************************************/
 
-	/* Given a list L={i1, ..., il} the function TAB must return
-	a pair (s1, d1) corresponding to L. The whole collection of
-		lists L and their pairs is stored in the array ALPHA of
-		structures alphastruct. Each L in ALPHA is actually
-	identified by its position l in the array. The structure
-	for a given L contains a list of values of l corresponding
-	to the n possible extensions of L.
-	*/
-
-	/* Define ALPHA and TAB */
-
-	int ALPHAl;
-	int *ALPHAstep= (int*)malloc(n*sizeof(int));
-
-	/* Initialize ALPHA to {} and TAB to {id, id} */
-	ALPHAl= 1;
-	std::vector<alphastruct> ALPHA(1);
-	//	alphastruct *ALPHA= new alphastruct[1]; //(struct alphastruct*)malloc(sizeof(struct alphastruct));
-	ALPHA[0].init(n);
-	ALPHA[0].Ll=0;
-	Ll=0; // ?
-	range(ALPHA[0].s, n);
-	range(ALPHA[0].d, n);
-	ALPHAstep[0]=0;
-	ALPHAstep[1]=1;
-
+	/* The algorithm of the paper keeps, for every candidate, the elements s
+	of S and d of D, found with a list L of slots. All steps only depend on
+	the configuration s.g.d, so that is all we keep. */
+	configurations current(n), next(n);
+	current.insert(g);
+	std::vector<int>  from_b(n*n), to_p(n*n);
+	std::vector<bool> orbit_seen(n+1), in_Deltap(n);
 
 	/**************************************************************
 	*               CONSTRUCTION OF BASES
@@ -2087,11 +1964,20 @@ void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
 		printf("Orbits of indices: DeltaD: ");			/*PPC*/
 		print_list(DeltaD, n, 1);				/*PPC*/
 #endif								/*PPC*/
-		/* Images of b under elements of S.g.D.
-		Deltab and DeltaD are used by F1 */
+		/* Images of b under elements of S.g.D: all orbits of D which
+		contain the image of a point in Deltab. */
 		IMAGESl=0;
-		for (c=ALPHAstep[i-1]; c<ALPHAstep[i]; c++)
-			F1(ALPHA, ALPHA[c].L, ALPHA[c].Ll, g, IMAGES, &IMAGESl, n, Deltabl, Deltab, DeltaD);
+		std::fill(orbit_seen.begin(), orbit_seen.end(), false);
+		for (size_t l=0; l<current.size(); l++) {
+			const int *sgd=current[l];
+			for (c=0; c<Deltabl; c++) {
+				int orbit=DeltaD[sgd[Deltab[c]-1]-1];
+				if (orbit==0 || orbit_seen[orbit]) continue;
+				orbit_seen[orbit]=true;
+				for (int pt=0; pt<n; pt++)
+					if (DeltaD[pt]==orbit) IMAGES[IMAGESl++]=pt+1;
+				}
+			}
 #ifdef VERBOSE_DOUBLE						/*PPC*/
 		printf("At slot %d we can have indices IMAGES: ", b);	/*PPC*/
 		print_list(IMAGES, IMAGESl, 1);				/*PPC*/
@@ -2127,126 +2013,36 @@ void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
 		printf("Looking for digs moving index %d to slot %d\n",	/*PPC*/
 		       p[i-1], b);					/*PPC*/
 #endif								/*PPC*/
-		/* Calculate ALPHA and TAB */
-		ALPHAstep[i+1]=ALPHAstep[i];
-		for(l=ALPHAstep[i-1]; l<ALPHAstep[i]; l++) {
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("Loop with l=%d\n", l);				/*PPC*/
-#endif								/*PPC*/
-			Ll=ALPHA[l].Ll;
-			copy_list(ALPHA[l].L, L, Ll);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("L: ");
-			print_list(L, Ll, 1);			/*PPC*/
-#endif								/*PPC*/
-			copy_list(ALPHA[l].s, s, n);
-			copy_list(ALPHA[l].d, d, n);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("TAB[L]={");					/*PPC*/
-			print_perm(s, n, 0);					/*PPC*/
-			printf(", ");						/*PPC*/
-			print_perm(d, n, 0);					/*PPC*/
-			printf("}\n");						/*PPC*/
-#endif								/*PPC*/
-			list1l=Deltabl;
-			for (c=0; c<list1l; c++)
-				list1[c]=onpoints(Deltab[c], s, n);
-			product(g, d, perm1, n);
-			inverse(perm1, perm2, n);
-			list2l=Deltapl;
-			for (c=0; c<list2l; c++)
-				list2[c]=onpoints(Deltap[c], perm2, n);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("NEXT: intersection of sets of slots ");		/*PPC*/
-			print_list(list1, list1l, 0);
-			printf(" and ");		/*PPC*/
-			print_list(list2, list2l, 1);				/*PPC*/
-#endif								/*PPC*/
-			intersection(list1, list1l, list2, list2l,
-			             NEXT, &NEXTl);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("Intermediate slots NEXT: ");			/*PPC*/
-			print_list(NEXT, NEXTl, 1);				/*PPC*/
-#endif								/*PPC*/
-
-			for(jj=0; jj<NEXTl; jj++) {
-				j = NEXT[jj];
-				inverse(s, perm1, n);
-				trace_schreier(onpoints(j,perm1,n), nu,w, perm2,n);
-				product(perm2, s, s1, n);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-				printf("From slot %d to interm. slot %d use s1: ",	/*PPC*/
-				       b, j);
-				print_perm(s1, n, 1);			/*PPC*/
-#endif								/*PPC*/
-				product(g, d, perm2, n);
-				trace_schreier(onpoints(j,perm2,n),nuD,wD,perm3,n);
-				inverse(perm3, perm1, n);
-				product(d, perm1, d1, n);
-				copy_list(L, L1, Ll);
-				L1l=Ll;
-				L1[L1l++] = j;
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-				printf("d1: ");
-				print_perm(d1, n, 1);			/*PPC*/
-				printf("L1: ");
-				print_list(L1, L1l, 1);			/*PPC*/
-#endif								/*PPC*/
-
-				kk=ALPHAstep[i+1];
-				ALPHA[l].o[j-1] = kk;
-				ALPHAl++;
-				ALPHAstep[i+1]++;
-				//				std::cout << "resizing " << ALPHAl << std::endl;
-				//				ALPHA = (struct alphastruct*)realloc(ALPHA, ALPHAl* sizeof(struct alphastruct));
-				ALPHA.resize(ALPHAl);
-				ALPHA.back().init(n);
-				copy_list(L1, ALPHA[kk].L, L1l);
-				ALPHA[kk].Ll = L1l;
-				copy_list(s1, ALPHA[kk].s, n);
-				copy_list(d1, ALPHA[kk].d, n);
-
-				F2(s1, g, d1, perm1, n);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-				printf("This gives the new index configuration: ");	/*PPC*/
-				inverse(perm1, perm2, n);				/*PPC*/
-				print_perm(perm2, n, 1);				/*PPC*/
-				for(ii=0; ii<i; ii++) {					/*PPC*/
-					product(s1, g, perm2, n);			/*PPC*/
-					product(perm2, d1, perm3, n);			/*PPC*/
-					printf("Checking slot %d with point %d: ",	/*PPC*/
-					       bS[ii], p[ii]);				/*PPC*/
-					if(onpoints(bS[ii], perm3, n)==p[ii])		/*PPC*/
-						printf("True\n");			/*PPC*/
-					else printf("*************FALSE************\n");/*PPC*/
-					}							/*PPC*/
-#endif								/*PPC*/
+		/* For every k in Deltab, the element of S which moves b to k. For
+		every k in Deltap, the inverse of the element of D which moves
+		p[i-1] to k. */
+		for (c=0; c<Deltabl; c++)
+			trace_schreier(Deltab[c], nu, w, &from_b[(Deltab[c]-1)*n], n);
+		std::fill(in_Deltap.begin(), in_Deltap.end(), false);
+		for (c=0; c<Deltapl; c++) {
+			trace_schreier(Deltap[c], nuD, wD, perm1, n);
+			inverse(perm1, &to_p[(Deltap[c]-1)*n], n);
+			in_Deltap[Deltap[c]-1]=true;
+			}
+		/* The configurations which have p[i-1] at slot b. If one of them
+		appears with both signs, the result is zero. */
+		next.clear();
+		for (size_t l=0; l<current.size() && result; l++) {
+			for (c=0; c<Deltabl; c++) {
+				const int *sgd=current[l];
+				int k=Deltab[c], image=sgd[k-1];
+				if (!in_Deltap[image-1]) continue;
+				const int *u=&from_b[(k-1)*n], *v=&to_p[(image-1)*n];
+				for (int pt=0; pt<n; pt++)
+					perm1[pt]=v[sgd[u[pt]-1]-1];
+				if (next.insert(perm1)==configurations::result_t::known_opposite_sign) {
+					result=0;
+					break;
+					}
 				}
 			}
-			{
-			/* Verify if there are 2 equal permutations
-			of opposite sign in SgD */
-			int *array= (int*)malloc(n*(ALPHAstep[i+1]-ALPHAstep[i])
-			                         *sizeof(int));
-			int arrayl= 0;
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("Astep[i-1]=%d, Astep[i]=%d, Astep[i+1]=%d\n",	/*PPC*/
-			       ALPHAstep[i-1], ALPHAstep[i], ALPHAstep[i+1]);	/*PPC*/
-#endif 								/*PPC*/
-			for(l=ALPHAstep[i]; l<ALPHAstep[i+1]; l++) {
-				F2(ALPHA[l].s, g, ALPHA[l].d, perm1, n);
-				copy_list(perm1, array+(arrayl++)*n, n);
-				}
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("Perform check.\n");				/*PPC*/
-#endif								/*PPC*/
-			result= consistency(array, arrayl, n);
-#ifdef VERBOSE_DOUBLE						/*PPC*/
-			printf("Result of check: %d\n", result);		/*PPC*/
-#endif								/*PPC*/
-			free(array);
-			if (!result) break;
-			}
+		if (!result) break;
+		std::swap(current, next);
 		/* Find the stabilizers S^(i+1) and D^(i+1) */
 		stabilizer(&bS[i-1], 1, KS, KSl, n, KS, &KSl);
 		dropdummyset(p[i-1], vds, vdsl, dummies, &dl);
@@ -2263,14 +2059,11 @@ void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
 		zeros(perm1, n);
 		}
 	else {
-		l=ALPHAstep[i-1];
-		F2(ALPHA[l].s, g, ALPHA[l].d, perm1, n);
+		copy_list(current[0], perm1, n);
 		}
 	copy_list(perm1, dcr, n);
 
 	/* Free allocated memory */
-	//	free(ALPHA);
-	free(ALPHAstep);
 	free(ig);
 	free(drummies);
 	free(drummyslots);
@@ -2291,18 +2084,7 @@ void double_coset_rep(int *g, int n, int *base, int bl, int *GS, int m,
 	free(nuD);
 	free(wD);
 	free(Deltap);
-	free(NEXT);
-	free(L);
-	free(L1);
-	free(s);
-	free(d);
-	free(list1);
-	free(list2);
 	free(perm1);
-	free(perm2);
-	free(perm3);
-	free(s1);
-	free(d1);
 	}
 
 /**********************************************************************/
