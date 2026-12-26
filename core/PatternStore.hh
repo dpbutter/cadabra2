@@ -11,6 +11,7 @@
 namespace cadabra {
 
 	class Properties;
+	class pattern;
 
 	/// Number of a pattern in a `PatternStore`.
 	typedef uint32_t pattern_t;
@@ -20,10 +21,11 @@ namespace cadabra {
 	/// Description of a pattern. Contains only what plays a role when deciding whether
 	/// expressions could match: multipliers, `content`, brackets, and the names and positions
 	/// of indices are not part of it. All sums have the same pattern, and so have all products
-	/// (but in the position of an index, they are indices like any other). Indices which contain a wildcard are kept by name.
+	/// (but in the position of an index, they are indices like any other). Coordinates, numbers
+	/// and indices which contain a wildcard are kept apart from other indices; the last ones by name.
 
 	struct PatternKey {
-		enum class kind_t : uint8_t { sum, prod, index_typed, index_other, index_wildcard, node };
+		enum class kind_t : uint8_t { sum, prod, index_typed, index_other, index_value, index_wildcard, node };
 		kind_t                 kind;
 		nset_t::iterator       name;      // node, index_wildcard: name of the node; index_typed: Indices::set_name; otherwise name_set.end()
 		std::vector<pattern_t> children;  // node only: patterns of the children, in order
@@ -118,6 +120,13 @@ namespace cadabra {
 				return could_match_(rule, object);
 				}
 
+			/// Description of a node which determines the outcome of matching patterns for which
+			/// `position_label_suffices` holds: its label, together with the positions of its children. Returns
+			/// 0 if there is no such description, or when called while computing a label.
+			uint64_t position_label(const Ex::iterator&);
+			/// Does it only depend on `position_label` whether the pattern of a property matches a node?
+			bool     position_label_suffices(const pattern&);
+
 			/// Get the table for a list of rules, given their left-hand sides. Shared by all lists of
 			/// rules with the same patterns.
 			std::shared_ptr<RuleTable> rule_table(const std::vector<RuleTable::lhs_t>&);
@@ -155,6 +164,11 @@ namespace cadabra {
 			std::vector<const PatternKey *>                                    keys;     // point into `ids`
 			std::vector<pattern_t>                                             pending;  // used by `label`
 
+			int                                                                labelling; // depth of calls of `label`
+			/// For `position_label`, per pattern: does it have children which can be a value of
+			/// an index? 0 not known, 1 yes, 2 no.
+			std::vector<uint8_t>                                               value_children;
+
 			/// Results of `could_match`, first by rule, then by object: 0 not known, 1 yes, 2 no.
 			std::vector<std::vector<uint8_t>>                                  matches;
 
@@ -168,6 +182,12 @@ namespace cadabra {
 				bool                          any=false;  // not known
 				std::set<const std::string *> names;      // names of the values
 				std::set<const std::string *> sets;       // types of the values which are indices themselves
+
+				/// Can it take values which are not numbers?
+				bool other_than_numbers() const
+					{
+					return any || names.size()>1 || (names.size()==1 && **names.begin()!="1");
+					}
 				};
 			std::unordered_map<const std::string *, index_values_t> index_values;
 

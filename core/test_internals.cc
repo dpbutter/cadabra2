@@ -8,7 +8,11 @@
 #include "PatternStore.hh"
 #include "properties/Coordinate.hh"
 #include "properties/Indices.hh"
+#include "properties/AntiCommuting.hh"
+#include "properties/AntiSymmetric.hh"
 #include "properties/Integer.hh"
+#include "properties/KroneckerDelta.hh"
+#include "properties/Symmetric.hh"
 #include "Exceptions.hh"
 #include <functional>
 #include <random>
@@ -164,8 +168,9 @@ TEST_CASE("C++: patterns", "[patterns]")
 	REQUIRE( !same("A_{m}", "A_{a}") );
 	REQUIRE( !same("A_{m}", "A_{z}") );
 	REQUIRE( !same("A_{m}", "A_{m n}") );
-	REQUIRE( same("A_{z}", "A_{1}") );
-	REQUIRE( same("A_{z}", "A^{t}") );
+	REQUIRE( same("A_{z}", "A_{y}") );
+	REQUIRE( !same("A_{z}", "A_{1}") );
+	REQUIRE( same("A_{2}", "A^{t}") );
 	REQUIRE( !same("A_{z}", "A(z)") );
 	// Multipliers do not count, names and the order of arguments do.
 	REQUIRE( same("A", "3 A") );
@@ -506,4 +511,77 @@ TEST_CASE("C++: rule table", "[patterns]")
 	REQUIRE( has_needed(2, "A_{m} B_{n} A_{m}") );
 	REQUIRE( has_needed(4, "D + E + C") );
 	REQUIRE( !has_needed(4, "D + E") );
+	}
+
+TEST_CASE("C++: property lookup by label", "[patterns]")
+	{
+	// Looking up properties twice, so that the second time the result is found by label, has
+	// to give the same as without labels.
+	Kernel k;
+	auto declare = [&](property *p, const char *pat) { k.inject_property(p, k.ex_from_string(pat), 0); };
+	indices(k, "{m,n,p}", "vector");
+	indices(k, "{a,b}", "name=spinor, position=fixed");
+	indices(k, "{i,j}", "name=numbers, values={1,2}");
+	indices(k, "{u,v}", "name=symbols, values={x,q}");
+	k.inject_property(new Coordinate(), k.ex_from_string("{t,r}"), 0);
+	declare(new KroneckerDelta(), "\\delta^{m}_{n}");
+	declare(new KroneckerDelta(), "\\delta^{a}_{b}");
+	declare(new Symmetric(),      "\\delta_{a b}");
+	// For S, labels are enough, but not for the others, each for another reason.
+	for(const char *name: { "S", "T", "U", "V", "W", "X", "Y", "Z" })
+		declare(new Symmetric(), (std::string(name)+"_{m n}").c_str());
+	declare(new AntiSymmetric(),  "S_{i j}");
+	declare(new AntiSymmetric(),  "S_{x y}");
+	declare(new AntiSymmetric(),  "T_{a a}");
+	declare(new AntiSymmetric(),  "U_{1 2}");
+	declare(new AntiSymmetric(),  "V_{u v}");
+	declare(new AntiSymmetric(),  "W_{t r}");
+	declare(new AntiSymmetric(),  "X_{a}(A)");
+	declare(new AntiSymmetric(),  "Y(A)");
+	declare(new AntiSymmetric(),  "Z(A,B)");
+	k.inject_property(new AntiCommuting(), k.ex_from_string("{\\psi_{a}, \\chi_{a}, \\lambda^{a}}"), 0);
+
+	std::vector<std::shared_ptr<Ex>> exs;
+	const char *ind[] = { "m", "n", "a", "b", "i", "1", "2", "3", "u", "t", "r", "c", "d", "x", "z" };
+	for(const char *i1: ind) {
+		for(const char *i2: ind)
+			for(const char *pos: { "_ _", "^ _", "_ ^", "^ ^" })
+				for(const char *name: { "\\delta", "S", "T", "U", "V", "W", "X", "Y", "Z" })
+					exs.push_back(k.ex_from_string(std::string(name)+pos[0]+"{"+i1+"}"+pos[2]+"{"+i2+"}"));
+		}
+	for(const char *name: { "S", "T", "U", "V", "W", "X", "Y", "Z" })
+		for(const char *args: { "", "(A)", "(A,B)", "(B,A)", "(2 A)", "(m,n)", "(1,1)", "(1,2)", "(t,r)", "(A+B)", "_{m n p}", "_{m}(A)" })
+			exs.push_back(k.ex_from_string(std::string(name)+args));
+
+	auto bracket = k.ex_from_string("S_{m n}");
+	bracket->set_bracket(bracket->child(bracket->begin(), 0), str_node::b_round);
+	exs.push_back(bracket);
+
+	std::vector<std::shared_ptr<Ex>> pairs;
+	for(const char *name: { "\\psi", "\\chi", "\\lambda", "\\phi" })
+		for(const char *i: { "_{a}", "^{b}", "_{m}", "_{1}", "" })
+			pairs.push_back(k.ex_from_string(std::string(name)+i));
+
+	std::vector<const void *> results[3];
+	size_t num_found=0;
+	for(int round=0; round<3; ++round) {
+		k.properties.set_pattern_store(round==0 ? 0 : k.patterns.get());
+		auto note = [&](const void *p) { results[round].push_back(p); if(p) ++num_found; };
+		for(auto& ex: exs)
+			for(bool ignore: { false, true }) {
+				note(k.properties.get<KroneckerDelta>(ex->begin(), ignore));
+				note(k.properties.get<TableauBase>(ex->begin(), ignore));
+				note(k.properties.get<AntiSymmetric>(ex->begin(), ignore));
+				}
+		for(auto& one: pairs)
+			for(auto& two: pairs) {
+				int s1=-1, s2=-1;
+				const CommutingBehaviour *com=k.properties.get<CommutingBehaviour>(one->begin(), two->begin(), s1, s2, true);
+				note(com);
+				if(com) note(reinterpret_cast<const void *>(size_t(100*s1+s2+1)));
+				}
+		}
+	REQUIRE( num_found > 300 );
+	REQUIRE( results[0]==results[1] );
+	REQUIRE( results[0]==results[2] );
 	}

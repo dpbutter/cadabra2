@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "Props.hh"
 #include "Exceptions.hh"
 #include "Compare.hh"
+#include "PatternStore.hh"
 #include <stdlib.h>
 #include <typeinfo>
 #include <iostream>
@@ -588,6 +589,49 @@ void Properties::insert_list_prop(const std::vector<Ex>& its, const list_propert
 	dictionary_changed();
 	}
 
+
+void Properties::set_pattern_store(PatternStore *p)
+	{
+	patterns_=p;
+	// What is in the cache depends on whether there is a store.
+	cand_cache_.clear();
+	cand_slots_.fill(candidate_slot_t());
+	}
+
+uint64_t Properties::position_label(const Ex::iterator& it) const
+	{
+	return patterns_->position_label(it);
+	}
+
+bool Properties::all_by_label(const prop_candidates_t& cands) const
+	{
+	if(patterns_==0) return false;
+	for(const auto& cand: cands.list)
+		if(!patterns_->position_label_suffices(*cand.pat)) return false;
+	return true;
+	}
+
+bool Properties::use_labels(const prop_candidates_t& cands) const
+	{
+	typedef prop_candidates_t::labels_t labels_t;
+	if(cands.labels==labels_t::unknown) {
+		// Simple patterns are faster without labels.
+		bool simple=true;
+		for(const auto& cand: cands.list)
+			if(!cand.pat->is_simple()) simple=false;
+		cands.labels = !simple && all_by_label(cands) ? labels_t::use : labels_t::no;
+		}
+	return cands.labels==labels_t::use;
+	}
+
+void Properties::check_found(const Ex::iterator& it, const prop_candidates_t& cands, int found, bool ignore_parent_rel) const
+	{
+	int first=-1;
+	for(size_t i=0; i<cands.list.size() && first==-1; ++i)
+		if(cands.list[i].pat->match(*this, it, ignore_parent_rel)) first=i;
+	if(first!=found)
+		throw std::logic_error("Properties: wrong property found by label");
+	}
 
 int Properties::serial_number(const property *listprop, const pattern *pat) const
 	{

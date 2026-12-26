@@ -41,6 +41,7 @@ namespace cadabra {
 	class Accent;
 	class LaTeXForm;
 	class Ex_comparator;
+	class PatternStore;
 	
 	class pattern {
 		public:
@@ -73,6 +74,7 @@ namespace cadabra {
 			/// return true and put in `result` what `match` would
 			/// return; otherwise return false.
 			bool match_simple(const Ex::iterator&, bool ignore_parent_rel, bool& result) const;
+			bool is_simple() const { return simple_!=simple_t::no; }
 
 			/// The pattern; do not modify after construction.
 			Ex obj;
@@ -346,6 +348,10 @@ namespace cadabra {
 
 			void        clear();
 
+			/// Use the labels from this store to find the results of earlier lookups. The store has to
+			/// be one for this object.
+			void        set_pattern_store(PatternStore *);
+
 			/// Counter which changes whenever the property dictionary
 			/// (`props` or `pats`) changes. Used to invalidate caches.
 			uint64_t    version() const;
@@ -411,7 +417,31 @@ namespace cadabra {
 			struct prop_candidates_t {
 				std::vector<prop_candidate_t> list;
 				bool                          inherits=false;
+
+				/// Results of earlier lookups, by the `position_label` of the node (or of both nodes). Only
+				/// used if that decides which candidate matches, and there is one which needs a comparator.
+				enum class labels_t : uint8_t { unknown, use, no };
+				mutable labels_t labels=labels_t::unknown, labels_pair=labels_t::unknown;
+				/// Position in `list` of the candidate which matches, or -1.
+				mutable std::unordered_map<uint64_t, int> found[2]; // for ignore_parent_rel=false, true
+				struct pair_result_t {
+					const void *cast;
+					int         serialnum1, serialnum2;
+					};
+				struct pair_hash {
+					size_t operator()(const std::pair<uint64_t, uint64_t>& k) const
+						{
+						const uint64_t h=(k.first*0x9E3779B97F4A7C15ull ^ k.second)*0xC2B2AE3D27D4EB4Full;
+						return h ^ (h >> 32);
+						}
+					};
+				mutable std::unordered_map<std::pair<uint64_t, uint64_t>, pair_result_t, pair_hash> found_pair[2];
 				};
+			/// Can the results of lookups with these candidates be found by label?
+			bool use_labels(const prop_candidates_t&) const;
+			/// Ditto, if any of the properties of the node are inherited from its children.
+			template<class T> bool use_labels_pair(const prop_candidates_t&) const;
+			PatternStore *patterns_=0;
 			struct candidate_key_hash {
 				size_t operator()(const std::pair<const void *, const void *>& k) const
 					{
@@ -429,6 +459,15 @@ namespace cadabra {
 			/// entries to an `unordered_map` does not invalidate
 			/// references to other entries, so lookups can nest).
 			template<class T> const prop_candidates_t& candidates(nset_t::iterator name) const;
+
+			/// The part of `get` for two objects which does the matching.
+			template<class T> const T *get_pair(Ex::iterator, Ex::iterator, int&, int&, bool ignore_parent_rel) const;
+			/// See `PatternStore`.
+			uint64_t position_label(const Ex::iterator&) const;
+			bool     all_by_label(const prop_candidates_t&) const;
+			/// Throw an exception if the candidate at this position (-1 for none) is not the one which
+			/// matches. For debugging.
+			void     check_found(const Ex::iterator&, const prop_candidates_t&, int, bool ignore_parent_rel) const;
 
 			/// `get_with_pattern_ext` for given candidates (those of
 			/// `it->name_only()`), so that `get_with_pattern` looks them
@@ -594,6 +633,7 @@ namespace cadabra {
 		ret.first=0;
 		ret.second=0;
 		bool inherits=false;
+		const prop_candidate_t *found_cand=0;
 
 		// For some properties, we cannot lookup properties lower down the
 		// tree, because it would lead to an endless recursion (and it would
@@ -605,8 +645,30 @@ namespace cadabra {
 		// First look for properties of the node itself. The candidates are
 		// the entries for this name which have a property of type T,
 		// non-wildcard patterns first; only their patterns need matching.
+		bool known_absent=false;
+		const uint64_t node_label = (comp==0 && label.empty() && !ignore_properties && use_labels(cands)) ? position_label(it) : 0;
+		if(node_label!=0) {
+			auto known=cands.found[ignore_parent_rel].find(node_label);
+			if(known!=cands.found[ignore_parent_rel].end()) {
+				if(known->second>=0) {
+					const auto& cand=cands.list[known->second];
+					ret.first=static_cast<const T *>(cand.cast);
+					ret.second=cand.pat;
+					if(doserial)
+						serialnum=serial_number( cand.prop, cand.pat );
+					}
+#ifdef CADABRA_DEBUG_LABELS
+				check_found(it, cands, known->second, ignore_parent_rel);
+#endif
+				if(ret.first || !cands.inherits || std::is_same<T, LaTeXForm>::value)
+					return ret;
+				known_absent=true;
+				}
+			}
+
 		pooled_comparator pooled(*this);
 		for(const auto& cand: cands.list) {
+			if(known_absent) break;
 			bool matches;
 			if(comp || !cand.pat->match_simple(it, ignore_parent_rel, matches))
 				matches=cand.pat->match_ext(*this, it, comp ? *comp : pooled.get(), ignore_parent_rel, ignore_properties);
@@ -618,10 +680,13 @@ namespace cadabra {
 				else {
 					if(doserial)
 						serialnum=serial_number( cand.prop, cand.pat );
+					found_cand=&cand;
 					break;
 					}
 				}
 			}
+		if(node_label!=0 && !known_absent)
+			cands.found[ignore_parent_rel][node_label]=ret.first ? static_cast<int>(found_cand-cands.list.data()) : -1;
 		inherits=cands.inherits;
 
 		// Do not walk down the tree if the property cannot be passed up the tree.
@@ -669,7 +734,52 @@ namespace cadabra {
 		}
 
 	template<class T>
+	bool Properties::use_labels_pair(const prop_candidates_t& cands) const
+		{
+		typedef typename prop_candidates_t::labels_t labels_t;
+		if(cands.labels_pair==labels_t::unknown)
+			cands.labels_pair = !cands.inherits && all_by_label(cands) ? labels_t::use : labels_t::no;
+		return cands.labels_pair==labels_t::use;
+		}
+
+	template<class T>
 	const T* Properties::get(Ex::iterator it1, Ex::iterator it2, int& serialnum1, int& serialnum2, bool ignore_parent_rel) const
+		{
+		const prop_candidates_t& cands1=candidates<T>(it1->name_only());
+		// Without a property for the first object, there is nothing which they can have in common.
+		if(cands1.list.empty() && !cands1.inherits) return 0;
+
+		const prop_candidates_t& cands2=candidates<T>(it2->name_only());
+		std::pair<uint64_t, uint64_t> labels(0, 0);
+		if(use_labels_pair<T>(cands1) && use_labels_pair<T>(cands2)) {
+			labels.first=position_label(it1);
+			if(labels.first!=0)
+				labels.second=position_label(it2);
+			}
+		if(labels.second==0)
+			return get_pair<T>(it1, it2, serialnum1, serialnum2, ignore_parent_rel);
+
+		auto known=cands1.found_pair[ignore_parent_rel].find(labels);
+		if(known==cands1.found_pair[ignore_parent_rel].end()) {
+			typename prop_candidates_t::pair_result_t result={0, 0, 0};
+			result.cast=get_pair<T>(it1, it2, result.serialnum1, result.serialnum2, ignore_parent_rel);
+			known=cands1.found_pair[ignore_parent_rel].emplace(labels, result).first;
+			}
+#ifdef CADABRA_DEBUG_LABELS
+		int s1=0, s2=0;
+		if(get_pair<T>(it1, it2, s1, s2, ignore_parent_rel)!=static_cast<const T *>(known->second.cast)
+		      || s1!=known->second.serialnum1 || s2!=known->second.serialnum2)
+			throw std::logic_error("Properties: wrong common property found by label");
+#endif
+		if(known->second.cast!=0) {
+			serialnum1=known->second.serialnum1;
+			serialnum2=known->second.serialnum2;
+			}
+		return static_cast<const T *>(known->second.cast);
+		}
+
+	template<class T>
+	const T* Properties::get_pair(Ex::iterator it1, Ex::iterator it2, int& serialnum1, int& serialnum2, bool ignore_parent_rel) const
 		{
 		const T* ret1=0;
 		bool found=false;

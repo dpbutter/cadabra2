@@ -1,6 +1,7 @@
 #include "PatternStore.hh"
 #include "Exceptions.hh"
 #include "Props.hh"
+#include "properties/Coordinate.hh"
 #include "properties/Indices.hh"
 #include <atomic>
 #include <functional>
@@ -23,6 +24,7 @@ PatternStore::PatternStore(const Properties& p)
 	: properties(p)
 	, properties_version(p.version())
 	, generation_(next_generation())
+	, labelling(0)
 	{
 	}
 
@@ -33,6 +35,7 @@ void PatternStore::sync()
 	keys.clear();
 	ids.clear();
 	matches.clear();
+	value_children.clear();
 	tables.clear();
 	index_values.clear();
 	properties_version=properties.version();
@@ -52,6 +55,12 @@ pattern_t PatternStore::pattern_of(const Ex::iterator_base& it)
 
 pattern_t PatternStore::label(node_t *node)
 	{
+	struct depth_t {
+		int& depth;
+		depth_t(int& d) : depth(d) { ++depth; }
+		~depth_t() { --depth; }
+		} depth(labelling);
+
 	PatternKey k;
 	describe(node, k);
 
@@ -108,11 +117,14 @@ void PatternStore::describe(const node_t *node, PatternKey& k) const
 		k.name=n.name;
 		}
 	else if(n.is_index()) {
-		const Indices *ind=properties.get<Indices>(Ex::iterator(const_cast<node_t *>(node)), false);
+		const Ex::iterator it(const_cast<node_t *>(node));
+		const Indices *ind=properties.get<Indices>(it, false);
 		if(ind) {
 			k.kind=PatternKey::kind_t::index_typed;
 			k.name=name_set.insert(ind->set_name).first;
 			}
+		else if(*n.name=="1" || properties.get<Coordinate>(it, true))
+			k.kind=PatternKey::kind_t::index_value;
 		else k.kind=PatternKey::kind_t::index_other;
 		}
 	else if(*n.name=="\\sum")  k.kind=PatternKey::kind_t::sum;
@@ -147,16 +159,22 @@ bool PatternStore::compare(const PatternKey& rule, const PatternKey& object)
 			return object.kind==rule.kind;
 
 		case kind_t::index_other:
-			// Not declared, or a coordinate or number. None of these matches an index with a type.
-			return object.kind==kind_t::index_other || object.kind==kind_t::index_wildcard;
+			// Not declared. Does not match an index with a type, but can have an Integer property.
+			return object.kind==kind_t::index_other || object.kind==kind_t::index_value
+			       || object.kind==kind_t::index_wildcard;
+
+		case kind_t::index_value:
+			return object.kind==kind_t::index_value || object.kind==kind_t::index_wildcard;
 
 		case kind_t::index_typed: {
 			// Matches indices of the same type and its values. The latter do not have to be in
 			// the position of an index.
 			if(object_sum_prod)
 				return false;
-			if(object.kind==kind_t::index_other || object.kind==kind_t::index_wildcard)
+			if(object.kind==kind_t::index_value || object.kind==kind_t::index_wildcard)
 				return true;
+			if(object.kind==kind_t::index_other)
+				return values_of(&*rule.name).other_than_numbers();
 			if(object.kind==kind_t::index_typed && object.name==rule.name)
 				return true;
 			if(object.kind==kind_t::node && *object.name=="1")
@@ -236,6 +254,57 @@ const PatternStore::index_values_t& PatternStore::values_of(const std::string *s
 	return ret;
 	}
 
+uint64_t PatternStore::position_label(const Ex::iterator& it)
+	{
+	if(labelling>0 || it->is_index()) return 0;
+
+	// The positions of the children, three bits for each.
+	uint64_t positions=0;
+	int shift=0;
+	for(const node_t *ch=it.node->first_child; ch!=0; ch=ch->next_sibling) {
+		if(shift==30 || ch->data.fl.bracket!=str_node::b_none) return 0;
+		positions|=uint64_t(ch->data.fl.parent_rel) << shift;
+		shift+=3;
+		}
+
+	const pattern_t p=pattern_of(it);
+	if(p>=value_children.size()) value_children.resize(keys.size(), 0);
+	if(value_children[p]==0) {
+		value_children[p]=2;
+		for(pattern_t child: key(p).children) {
+			const PatternKey& k=key(child);
+			if(k.kind==PatternKey::kind_t::index_value || k.kind==PatternKey::kind_t::index_wildcard
+			      || (k.kind==PatternKey::kind_t::node && (*k.name=="1" || has_wildcard(*k.name))))
+				value_children[p]=1;
+			}
+		}
+	if(value_children[p]==1) return 0;
+	return (uint64_t(p)+1) << 32 | positions;
+	}
+
+bool PatternStore::position_label_suffices(const pattern& pat)
+	{
+	if(pat.obj.begin()==pat.obj.end()) return false;
+	Ex::iterator top=pat.obj.begin();
+	if(top->is_index() || has_wildcard(*top->name) || *top->name=="1") return false;
+	if(pat.children_wildcard())
+		return Ex::number_of_children(Ex::iterator(top.begin()))==0; // name{#}
+
+	std::set<const std::string *> names;
+	for(Ex::sibling_iterator ch=top.begin(); ch!=top.end(); ++ch) {
+		// Only indices for which only the type matters; if a name occurs twice, it has to match the same index twice.
+		if(!ch->is_index() || ch->fl.bracket!=str_node::b_none || Ex::number_of_children(ch)!=0) return false;
+		if(*ch->name=="1" || has_wildcard(*ch->name) || !names.insert(&*ch->name).second)        return false;
+		if(properties.get<Coordinate>(ch, true)) return false;
+		const Indices *ind=properties.get<Indices>(ch, false);
+		if(ind) {
+			if(values_of(&*name_set.insert(ind->set_name).first).other_than_numbers())
+				return false;
+			}
+		}
+	return true;
+	}
+
 std::shared_ptr<RuleTable> PatternStore::rule_table(const std::vector<RuleTable::lhs_t>& rules)
 	{
 	auto fnd=tables.find(rules);
@@ -291,7 +360,7 @@ const std::vector<uint32_t>& RuleTable::rules_for(pattern_t p)
 	entry_t& e=entry(p);
 	if(!e.rules_known) {
 		const PatternKey::kind_t kind=store.key(p).kind;
-		const bool index = kind==PatternKey::kind_t::index_other || kind==PatternKey::kind_t::index_typed;
+		const bool index = kind!=PatternKey::kind_t::sum && kind!=PatternKey::kind_t::prod && kind!=PatternKey::kind_t::node;
 		for(uint32_t i=0; i<rules.size(); ++i) {
 			bool ok=true;
 			switch(rules[i].kind) {

@@ -34,6 +34,7 @@ Kernel::Kernel(bool inject_defaults)
 	, warning_level(warn_t::warning)
 	, warning_callback(nullptr)
 	{
+	properties.set_pattern_store(patterns.get());
 	if (inject_defaults) {
 		inject_property(new Distributable(),          ex_from_string("\\prod{#}"), 0);
 		inject_property(new IndexInherit(),           ex_from_string("\\prod{#}"), 0);
