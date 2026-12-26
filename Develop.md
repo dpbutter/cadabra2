@@ -511,6 +511,25 @@ done if the first object has none. Medians: `big2` 2.86 to 2.77 s (-3%), `big3` 
 Not changed: for two objects which are not products or sums, `can_swap` returns 1 at the end instead of the sign from the
 indices, so for those only non-commuting indices have an effect.
 
+## Comparing names of indices
+
+`IndexClassifier` compares the names of indices many times, in its maps and in `determine_intersection`. Two small changes in
+`Compare.cc`, which do not change any result:
+
+- `subtree_compare` first tests whether the multipliers differ (two pointers), which is rare, and only then whether they
+  matter, for which it has to look at the text of both names (number, wildcard).
+- `subtree_exact_equal` returns at once if the names differ and wildcards are taken literally. Names are unique, so this
+  does not need their alphabetical order.
+
+The maps still compare names alphabetically, since their order can affect the output. Medians of 3 runs:
+
+| script | before | multipliers | both |
+|---|---|---|---|
+| `action2` | 1.79 s | 1.74 s (-3%) | 1.72 s (-4%) |
+| `big2` | 2.77 s | 2.70 s (-3%) | 2.56 s (-8%) |
+| `big3` | 2.92 s | 2.83 s (-3%) | 2.77 s (-5%) |
+| `action3a` | 7.22 s | 7.09 s (-2%) | 6.94 s (-4%) |
+
 ## Candidates for further squeezing (not done; estimates)
 
 1. **Single-node pattern fast path in property lookups.** Done, see above: 0.25 s on the main

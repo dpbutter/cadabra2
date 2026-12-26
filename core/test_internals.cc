@@ -82,6 +82,33 @@ static Ex make_product()
 	return ex;
 	}
 
+TEST_CASE("C++: exact comparison agrees with exact ordering", "[tree_exact]")
+	{
+	Kernel k;
+	std::vector<std::shared_ptr<Ex>> exs;
+	for(auto str: { "m", "n", "m1", "m2", "m#", "m?", "m??", "n?", "2 m", "-m", "2 m?", "1", "2", "-1", "0",
+	                "\\dot{m}", "\\dot{n}", "2 \\dot{m}", "\\dot{m?}", "A_{m}", "A^{m}", "A_{m n}", "A_{n m}", "A_{m?}" }) {
+		// As an expression, and as a lower and an upper index.
+		exs.push_back(k.ex_from_string(str));
+		for(auto rel: { "_", "^" }) {
+			auto obj=k.ex_from_string(std::string("Z")+rel+"{"+str+"}");
+			exs.push_back(std::make_shared<Ex>(Ex::iterator(obj->begin(obj->begin()))));
+			}
+		}
+
+	tree_exact_less_for_indexmap_obj less;
+	for(size_t i=0; i<exs.size(); ++i)
+		for(size_t j=0; j<exs.size(); ++j) {
+			bool same=!less(*exs[i], *exs[j]) && !less(*exs[j], *exs[i]);
+			CAPTURE(i, j);
+			REQUIRE( tree_exact_equal(&k.properties, *exs[i], *exs[j], -2, true, -2, true)==same );
+			if(i==j) REQUIRE( same );
+			// Different names are never equal, whatever the position of the index.
+			if(exs[i]->begin()->name!=exs[j]->begin()->name)
+				REQUIRE_FALSE( tree_exact_equal(&k.properties, *exs[i], *exs[j], 1, true, -2, true) );
+			}
+	}
+
 TEST_CASE("C++: signs from moving indices", "[can_swap]")
 	{
 	Kernel k;
