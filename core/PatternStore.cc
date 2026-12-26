@@ -1,3 +1,5 @@
+#include <tuple>
+#include <algorithm>
 #include "PatternStore.hh"
 #include "Exceptions.hh"
 #include "Props.hh"
@@ -320,12 +322,15 @@ size_t PatternStore::lhs_hash_t::operator()(const std::vector<RuleTable::lhs_t>&
 		ret=(ret ^ static_cast<size_t>(rule.kind))*0x9e3779b97f4a7c15ULL;
 		for(pattern_t p: rule.patterns)
 			ret=(ret ^ (ret >> 32) ^ p)*0x9e3779b97f4a7c15ULL;
+		for(const auto& c: rule.contractions)
+			for(uint32_t v: {c.factor1, c.child1, c.factor2, c.child2})
+				ret=(ret ^ (ret >> 32) ^ v)*0x9e3779b97f4a7c15ULL;
 		}
 	return ret ^ (ret >> 32);
 	}
 
 RuleTable::RuleTable(PatternStore& s, const std::vector<lhs_t>& r)
-	: store(s), rules(r), needs(r.size())
+	: store(s), rules(r), needs(r.size()), needs_contractions(r.size())
 	{
 	std::unordered_map<pattern_t, size_t> bit;
 	for(size_t i=0; i<rules.size(); ++i) {
@@ -344,6 +349,60 @@ RuleTable::RuleTable(PatternStore& s, const std::vector<lhs_t>& r)
 			}
 		}
 	words=(children.size()+63)/64;
+
+	// Give every different contraction a bit.
+	std::vector<std::vector<size_t>> numbers(rules.size());
+	for(size_t i=0; i<rules.size(); ++i) {
+		for(const auto& c: rules[i].contractions) {
+			contraction_t con{rules[i].patterns[c.factor1], rules[i].patterns[c.factor2], c.child1, c.child2};
+			// The order of the factors does not matter.
+			if(std::tie(con.pattern2, con.child2) < std::tie(con.pattern1, con.child1)) {
+				std::swap(con.pattern1, con.pattern2);
+				std::swap(con.child1, con.child2);
+				}
+			auto same = [&](const contraction_t& o) {
+				return o.pattern1==con.pattern1 && o.pattern2==con.pattern2 && o.child1==con.child1 && o.child2==con.child2;
+				};
+			auto found = std::find_if(contractions.begin(), contractions.end(), same);
+			numbers[i].push_back(found-contractions.begin());
+			if(found==contractions.end()) contractions.push_back(con);
+			}
+		}
+	contraction_words=(contractions.size()+63)/64;
+	for(size_t i=0; i<rules.size(); ++i) {
+		if(numbers[i].empty()) continue;
+		needs_contractions[i].assign(contraction_words, 0);
+		for(size_t n: numbers[i])
+			needs_contractions[i][n/64]|=uint64_t(1) << (n%64);
+		}
+	}
+
+void RuleTable::lhs_t::find_contractions(const Ex::iterator_base& prod)
+	{
+	contractions.clear();
+	struct index_t {
+		const std::string *name;
+		uint32_t           factor, child;
+		};
+	std::vector<index_t> indices;
+	uint32_t factor=0;
+	for(auto *f=prod.node->first_child; f!=0; f=f->next_sibling, ++factor) {
+		// With a pattern for any number of children, we do not know which child an index will match.
+		bool fixed=true;
+		for(auto *ch=f->first_child; ch!=0; ch=ch->next_sibling)
+			if(ch->data.is_siblings_wildcard() || ch->data.is_range_wildcard() || ch->data.is_object_wildcard()
+			   || ch->data.is_indexstar_wildcard() || ch->data.is_indexplus_wildcard() || ch->data.is_autodeclare_wildcard())
+				fixed=false;
+		if(!fixed) continue;
+		uint32_t child=0;
+		for(auto *ch=f->first_child; ch!=0; ch=ch->next_sibling, ++child) {
+			if(!ch->data.is_index() || ch->first_child!=0) continue;
+			for(const index_t& other: indices)
+				if(other.factor!=factor && other.name==&*ch->data.name)
+					contractions.push_back({other.factor, other.child, factor, child});
+			indices.push_back({&*ch->data.name, factor, child});
+			}
+		}
 	}
 
 RuleTable::entry_t& RuleTable::entry(pattern_t p)
@@ -389,8 +448,58 @@ const uint64_t *RuleTable::bits(pattern_t p)
 	return ret;
 	}
 
+const std::vector<uint64_t>& RuleTable::ends(pattern_t p)
+	{
+	entry_t& e=entry(p);
+	if(!e.ends_known) {
+		const size_t size=2*contraction_words;
+		auto add = [&](uint32_t child, size_t number, bool second) {
+			if(e.ends.size()<(child+1)*size) e.ends.resize((child+1)*size, 0);
+			e.ends[child*size+(second?contraction_words:0)+number/64]|=uint64_t(1) << (number%64);
+			};
+		for(size_t i=0; i<contractions.size(); ++i) {
+			if(store.could_match(contractions[i].pattern1, p)) add(contractions[i].child1, i, false);
+			if(store.could_match(contractions[i].pattern2, p)) add(contractions[i].child2, i, true);
+			}
+		e.ends_known=true;
+		}
+	return e.ends;
+	}
+
+void RuleTable::collect_contractions(const Ex::iterator_base& it, children_t& ret)
+	{
+	const size_t cw=contraction_words;
+	ret.contractions.assign(cw, 0);
+	ret.indices.clear();
+	for(auto *f=it.node->first_child; f!=0; f=f->next_sibling) {
+		const std::vector<uint64_t>& e=ends(store.pattern_of(Ex::iterator(f)));
+		const uint64_t *here=e.data(), *last=here+e.size();
+		for(auto *ch=f->first_child; ch!=0 && here!=last; ch=ch->next_sibling, here+=2*cw) {
+			const std::string *name=&*ch->data.name;
+			for(const auto& other: ret.indices)
+				if(other.name==name && other.factor!=f)
+					for(size_t w=0; w<cw; ++w)
+						ret.contractions[w]|=(other.ends[w] & here[cw+w]) | (other.ends[cw+w] & here[w]);
+			ret.indices.push_back({name, f, here});
+			}
+		}
+	ret.contractions_known=true;
+	}
+
+bool RuleTable::has_contractions(uint32_t rule, const Ex::iterator_base& prod, children_t& c)
+	{
+	const std::vector<uint64_t>& need=needs_contractions[rule];
+	if(need.empty()) return true;
+	if(!c.contractions_known) collect_contractions(prod, c);
+	for(size_t w=0; w<contraction_words; ++w)
+		if((need[w] & ~c.contractions[w])!=0)
+			return false;
+	return true;
+	}
+
 void RuleTable::collect(const Ex::iterator_base& it, children_t& ret)
 	{
+	ret.contractions_known=false;
 	ret.once.assign(words, 0);
 	ret.twice.assign(words, 0);
 	if(words==0) return;

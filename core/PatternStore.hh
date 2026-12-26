@@ -47,9 +47,24 @@ namespace cadabra {
 				enum class kind_t : uint8_t { any, single, prod, sum };
 				kind_t                 kind;
 				std::vector<pattern_t> patterns;
+
+				/// Child `child1` of factor `factor1` and child `child2` of factor `factor2` are the
+				/// same index. For products only; does not have to be complete.
+				struct contraction_t {
+					uint32_t factor1, child1, factor2, child2;
+					bool operator==(const contraction_t& o) const
+						{
+						return factor1==o.factor1 && child1==o.child1 && factor2==o.factor2 && child2==o.child2;
+						}
+					};
+				std::vector<contraction_t> contractions;
+
+				/// Set `contractions` for a product.
+				void find_contractions(const Ex::iterator_base& prod);
+
 				bool operator==(const lhs_t& other) const
 					{
-					return kind==other.kind && patterns==other.patterns;
+					return kind==other.kind && patterns==other.patterns && contractions==other.contractions;
 					}
 				};
 
@@ -62,10 +77,23 @@ namespace cadabra {
 			/// Collects which factors or terms of rules occur in a product or sum.
 			struct children_t {
 				std::vector<uint64_t> once, twice;
+
+				/// Contractions between the factors, one bit for each. Collected when first needed.
+				bool                  contractions_known=false;
+				std::vector<uint64_t> contractions;
+				struct index_t {
+					const std::string *name;
+					const void        *factor;
+					const uint64_t    *ends;
+					};
+				std::vector<index_t>  indices;
 				};
 			void collect(const Ex::iterator_base& prod_or_sum, children_t&);
 			/// Does the product or sum have all factors or terms which this rule needs?
 			bool has_needed(uint32_t rule, const children_t&) const;
+			/// Does the product have factors which are contracted in the way this rule needs? To be
+			/// called after `collect`, for the same product.
+			bool has_contractions(uint32_t rule, const Ex::iterator_base& prod, children_t&);
 
 		private:
 			struct need_t {
@@ -73,18 +101,31 @@ namespace cadabra {
 				uint64_t once, twice;  // bits which have to occur, and those which have to occur more than once
 				};
 			struct entry_t {
-				bool                   rules_known=false, bits_known=false;
+				bool                   rules_known=false, bits_known=false, ends_known=false;
 				std::vector<uint32_t>  rules;
+				/// Per child: the contractions of which it can be the first end (`contraction_words` words),
+				/// and those of which it can be the second (ditto). Empty if there are none at all.
+				std::vector<uint64_t>  ends;
+				};
+			/// Two factors which match these patterns, with the same index at these children.
+			struct contraction_t {
+				pattern_t pattern1, pattern2;
+				uint32_t  child1, child2;
 				};
 
 			entry_t&        entry(pattern_t);
 			const uint64_t *bits(pattern_t);
+			const std::vector<uint64_t>& ends(pattern_t);
+			void            collect_contractions(const Ex::iterator_base& prod, children_t&);
 
 			PatternStore&                    store;
 			std::vector<lhs_t>               rules;
 			std::vector<std::vector<need_t>> needs;     // per rule
 			std::vector<pattern_t>           children;  // different patterns of factors and terms; each has one bit
 			size_t                           words;
+			std::vector<contraction_t>         contractions;         // the different ones; each has one bit
+			std::vector<std::vector<uint64_t>> needs_contractions;   // per rule; empty if it needs none
+			size_t                             contraction_words;
 			std::deque<entry_t>              entries;   // per pattern of a node; does not move when it grows
 			std::vector<uint64_t>            bits_;     // ditto, `words` for each
 		};

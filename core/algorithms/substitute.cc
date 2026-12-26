@@ -141,6 +141,8 @@ void substitute::prepare_rules()
 			pat.kind = *lhs->name=="\\prod" ? RuleTable::lhs_t::kind_t::prod : RuleTable::lhs_t::kind_t::sum;
 			for(sibling_iterator ch=args.begin(lhs); ch!=args.end(lhs); ++ch)
 				pat.patterns.push_back(kernel.patterns->pattern_of(ch));
+			if(pat.kind==RuleTable::lhs_t::kind_t::prod)
+				pat.find_contractions(lhs);
 			}
 		else if(lhs->name->size()==0)
 			pat.kind=RuleTable::lhs_t::kind_t::any;
@@ -179,7 +181,7 @@ bool substitute::can_apply(iterator st)
 	for(uint32_t i=0; i<rules.size(); ++i) {
 		const bool composite = *rules[i].lhs->name=="\\prod" || *rules[i].lhs->name=="\\sum";
 		if(std::find(try_rules.begin(), try_rules.end(), i)!=try_rules.end())
-			if(!composite || table->has_needed(i, children)) continue;
+			if(!composite || (table->has_needed(i, children) && table->has_contractions(i, st, children))) continue;
 		if(can_apply_rule(rules[i], st))
 			throw InternalError("substitute: skipped a rule which can be applied");
 		}
@@ -196,7 +198,7 @@ bool substitute::can_apply(iterator st)
 				table->collect(st, children);
 				collected=true;
 				}
-			if(!table->has_needed(i, children)) continue;
+			if(!table->has_needed(i, children) || !table->has_contractions(i, st, children)) continue;
 			}
 		if(can_apply_rule(rules[i], st)) return true;
 		}

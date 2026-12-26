@@ -580,6 +580,43 @@ TEST_CASE("C++: rule table", "[patterns]")
 	REQUIRE( !has_needed(4, "D + E") );
 	}
 
+TEST_CASE("C++: contractions in the rule table", "[patterns]")
+	{
+	Kernel k;
+	k.inject_property(new Indices(), k.ex_from_string("{m,n,p,q}"), k.ex_from_string("vector"));
+	// Whether the rule table lets us try a rule with this product as its left-hand side.
+	auto tried = [&](const char *rule, const char *object) {
+		auto lhs = k.ex_from_string(rule), ob = k.ex_from_string(object);
+		RuleTable::lhs_t l;
+		l.kind=RuleTable::lhs_t::kind_t::prod;
+		for(auto f=lhs->begin(lhs->begin()); f!=lhs->end(lhs->begin()); ++f)
+			l.patterns.push_back(k.patterns->pattern_of(f));
+		l.find_contractions(lhs->begin());
+		auto table = k.patterns->rule_table({l});
+		RuleTable::children_t c;
+		table->collect(ob->begin(), c);
+		REQUIRE( table->has_needed(0, c) );
+		return table->has_contractions(0, ob->begin(), c);
+		};
+	REQUIRE( tried("A_{m n} B_{n p}", "A_{m n} B_{n p}") );
+	REQUIRE( tried("A_{m n} B_{n p}", "B_{p m} C A_{n p}") );
+	REQUIRE( tried("A_{m n} B_{n p}", "A_{m p} A_{p n} B_{n m}") );
+	// Contracted at other children, with another factor, or not at all.
+	REQUIRE( !tried("A_{m n} B_{n p}", "A_{n m} B_{n p}") );
+	REQUIRE( !tried("A_{m n} B_{n p}", "A_{m n} B_{p m} C_{n p}") );
+	REQUIRE( !tried("A_{m n} B_{n p}", "A_{m n} B_{p q}") );
+	// A contraction inside one factor is not one between two factors.
+	REQUIRE( !tried("A_{m n} A_{m p}", "A_{m n} A_{p p}") );
+	REQUIRE( tried("A_{m n} A_{p m}", "A_{p m} A_{m n}") );
+	// All contractions are needed.
+	REQUIRE( tried("A_{m n} B_{m n}", "A_{m n} B_{m n}") );
+	REQUIRE( !tried("A_{m n} B_{m n}", "A_{m n} B_{m p}") );
+	// The same factors, but the contractions make it a different rule.
+	REQUIRE( tried("A_{m n} B_{p q}", "A_{m n} B_{p q}") );
+	// Here we do not know where the indices go.
+	REQUIRE( tried("A_{m n} B??", "A_{m n} B_{p q}") );
+	}
+
 TEST_CASE("C++: property lookup by label", "[patterns]")
 	{
 	// Looking up properties twice, so that the second time the result is found by label, has
